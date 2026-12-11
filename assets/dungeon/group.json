@@ -1,0 +1,26 @@
+{
+  "name": {"en": "Dungeon Depths", "pl": "Głębiny lochów"},
+  "description": {"en": "Doors, portcullis, cells, traps, torches, statues, rubble, crypt and treasure for dungeon crawls", "pl": "Drzwi, krata, cele, pułapki, pochodnie, posągi, gruz, krypta i skarby do lochów"},
+  "access": "user",
+  "order": 32,
+  "assets": {
+    "d-dungeon-wall": {"name": {"en": "Dungeon wall", "pl": "Mur lochu"}, "cells": [3, 0.5], "tags": ["wall", "stone", "mur", "ściana", "loch"]},
+    "d-iron-door": {"name": {"en": "Iron-bound door", "pl": "Okuta brama"}, "cells": [1, 0.35], "tags": ["door", "iron", "drzwi", "żelazo"]},
+    "d-portcullis": {"name": {"en": "Portcullis", "pl": "Krata bramy"}, "cells": [2, 0.35], "tags": ["gate", "portcullis", "bars", "brama", "krata"]},
+    "d-cell-bars": {"name": {"en": "Cell bars", "pl": "Kraty celi"}, "cells": [3, 0.35], "tags": ["bars", "cell", "prison", "kraty", "cela", "więzienie"]},
+    "d-wall-torch": {"name": {"en": "Wall torch", "pl": "Pochodnia ścienna"}, "cells": [0.5, 0.5], "tags": ["torch", "light", "fire", "pochodnia", "światło"]},
+    "d-brazier": {"name": {"en": "Brazier", "pl": "Kosz ogniowy"}, "tags": ["fire", "light", "brazier", "ogień", "kosz"]},
+    "d-statue": {"name": {"en": "Hooded statue", "pl": "Posąg w kapturze"}, "tags": ["statue", "stone", "posąg", "figura"]},
+    "d-pit-trap": {"name": {"en": "Spiked pit", "pl": "Dół z kolcami"}, "layer": "terrain", "tags": ["trap", "pit", "spikes", "pułapka", "dół"]},
+    "d-pressure-plate": {"name": {"en": "Pressure plate", "pl": "Płyta naciskowa"}, "layer": "terrain", "tags": ["trap", "plate", "pułapka", "płyta"]},
+    "d-sewer-grate": {"name": {"en": "Sewer grate", "pl": "Krata ściekowa"}, "layer": "terrain", "tags": ["grate", "sewer", "drain", "krata", "kanał"]},
+    "d-rubble": {"name": {"en": "Rubble pile", "pl": "Sterta gruzu"}, "cells": [2, 2], "tags": ["rubble", "rocks", "debris", "gruz", "kamienie"]},
+    "d-broken-pillar": {"name": {"en": "Fallen pillar", "pl": "Przewrócona kolumna"}, "cells": [2, 1], "tags": ["pillar", "column", "ruin", "kolumna", "ruina"]},
+    "d-coffin": {"name": {"en": "Open coffin", "pl": "Otwarta trumna"}, "cells": [1, 2], "tags": ["coffin", "crypt", "skeleton", "trumna", "krypta"]},
+    "d-treasure-hoard": {"name": {"en": "Treasure hoard", "pl": "Skarbiec"}, "cells": [2, 2], "tags": ["treasure", "gold", "coins", "skarb", "złoto", "monety"]},
+    "d-cobweb": {"name": {"en": "Cobweb (corner)", "pl": "Pajęczyna (narożnik)"}, "tags": ["web", "spider", "cobweb", "pajęczyna", "pająk"]},
+    "d-puddle": {"name": {"en": "Puddle", "pl": "Kałuża"}, "cells": [2, 1], "tags": ["water", "puddle", "wet", "woda", "kałuża"]},
+    "d-chained-skeleton": {"name": {"en": "Chained skeleton", "pl": "Skuty szkielet"}, "tags": ["skeleton", "chains", "prisoner", "szkielet", "łańcuchy"]},
+    "d-lever": {"name": {"en": "Wall lever", "pl": "Dźwignia"}, "cells": [0.5, 0.5], "tags": ["lever", "switch", "mechanism", "dźwignia", "mechanizm"]}
+  }
+}

@@ -1,4 +1,5 @@
 import type { BrushElement, MapElement, TextElement } from "@/lib/types";
+import { scaleClips } from "./clip";
 
 export interface Pt {
   x: number;
@@ -136,7 +137,13 @@ export function scaleBrushContent(el: BrushElement, kx: number, ky: number): Bru
     ...el,
     width: el.width * kx,
     height: el.height * ky,
-    ops: el.ops.map((o) => ({ ...o, size: Math.max(0.5, o.size * k), points: o.points.map(([x, y]) => [r(x * kx), r(y * ky)] as [number, number]) })),
+    ops: el.ops.map((o) => ({
+      ...o,
+      size: Math.max(0.5, o.size * k),
+      points: o.points.map(([x, y]) => [r(x * kx), r(y * ky)] as [number, number]),
+      ...(o.clip ? { clip: scaleClips(o.clip, kx, ky) } : {}),
+    })),
+    ...(el.clip ? { clip: scaleClips(el.clip, kx, ky) } : {}),
     textureSize: el.textureSize ? Math.max(2, el.textureSize * k) : el.textureSize,
     edgeWidth: el.edgeWidth ? Math.max(0.5, el.edgeWidth * k) : el.edgeWidth,
   };

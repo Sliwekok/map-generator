@@ -111,6 +111,21 @@ export interface BrushOp {
   erase?: true;
   size: number;
   points: [number, number][];
+  /** Eraser passes only: the pass erases only inside this region (rectangles / ellipses selected while erasing). */
+  clip?: ClipShape[];
+}
+
+/**
+ * A rectangle or ellipse that limits where paint lands - a copy of a shape that was selected
+ * while painting. The shape is drawn in its own `w` × `h` box (`r` = rect corner radius) and
+ * placed by the SVG matrix `m` [a b c d e f] into the element's local px.
+ */
+export interface ClipShape {
+  shape: "rect" | "ellipse";
+  w: number;
+  h: number;
+  r?: number;
+  m: [number, number, number, number, number, number];
 }
 
 /**
@@ -147,6 +162,10 @@ export interface BrushElement extends ElementBase {
   rough?: number;
   /** Cliff hatching on the other side of the line. */
   flipSide?: true;
+  /** Shape of the brush tip; missing = round. Square = a square stamp dragged along the line (solid strokes only). */
+  tip?: "square";
+  /** Paint shows only inside this region (the union of its shapes); missing = no limit. */
+  clip?: ClipShape[];
 }
 
 export type MapElement = AssetElement | ShapeElement | TextElement | PathElement | BrushElement;

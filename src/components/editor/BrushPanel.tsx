@@ -17,11 +17,13 @@ import {
   restyleBrush,
   type BrushPreset,
   type BrushSettings,
+  type BrushTip,
   type PresetGroup,
   type ScatterRotate,
 } from "@/lib/editor/brush";
 import { lineTakesAccent, lineTakesEdge, lineTakesSpacing, lineTakesTexture } from "@/lib/editor/brushLines";
 import { clearMask, eraserTargets, erasedPasses } from "@/lib/editor/mask";
+import { clipShapeIds } from "@/lib/editor/clip";
 import { useItemLabel } from "@/lib/editor/itemLabel";
 import {
   BRUSH_LINES,
@@ -90,6 +92,7 @@ export function BrushToolPanel() {
         <Section title={t("editor.brush.size")} right={<span className="text-[11px] text-slate-400">{cells(b.eraserSize)}</span>}>
           <SizeControl value={b.eraserSize} onChange={(v) => set({ eraserSize: v })} />
         </Section>
+        <ClipNotice eraser />
         <GraphicEraser />
         <Button className="w-full" onClick={() => useEditor.getState().setTool("brush")}>
           <Icon name="brush" size={16} /> {t("editor.brush.backToBrush")}
@@ -113,6 +116,7 @@ export function BrushToolPanel() {
           onChange={(kind) => set({ kind }, useBrush.getState().preset)}
         />
       </div>
+      <ClipNotice />
       {b.kind === "scatter" ? <ScatterSettings /> : <PaintSettings />}
     </div>
   );
@@ -141,6 +145,12 @@ function PaintSettings() {
         />
       </Section>
       {line === "solid" && (
+        <Section title={t("editor.brush.tip")}>
+          <TipPicker value={b.tip} onChange={(tip) => set({ tip })} />
+          {b.tip === "square" && <p className="mt-1 text-[11px] text-slate-500">{t("editor.brush.tipHint")}</p>}
+        </Section>
+      )}
+      {line === "solid" && b.tip === "round" && (
         <Section title={t("editor.brush.rough")} right={<Pct v={b.rough} />}>
           <Slider value={b.rough} onChange={(v) => set({ rough: v })} />
           <p className="mt-1 text-[11px] text-slate-500">{t("editor.brush.roughHint")}</p>
@@ -207,6 +217,48 @@ function PaintSettings() {
       </label>
       <p className="text-[11px] leading-relaxed text-slate-500">{t("editor.brush.hint")}</p>
     </>
+  );
+}
+
+/** Round / square brush tip (solid strokes). */
+function TipPicker({ value, onChange }: { value: BrushTip; onChange: (v: BrushTip) => void }) {
+  const { t } = useI18n();
+  return (
+    <div data-testid="brush-tip">
+      <Segmented
+        value={value}
+        options={[
+          { value: "round", label: t("editor.brush.tipRound") },
+          { value: "square", label: t("editor.brush.tipSquare") },
+        ]}
+        onChange={onChange}
+      />
+    </div>
+  );
+}
+
+/**
+ * Shown while rectangles / ellipses are selected: the brush, scatter brush and eraser only
+ * change what lies inside them. (Not for the eraser on selected graphics - that has its own panel.)
+ */
+function ClipNotice({ eraser }: { eraser?: boolean }) {
+  const { t } = useI18n();
+  const doc = useEditor((s) => s.doc);
+  const selection = useEditor((s) => s.selection);
+  const n = useMemo(() => clipShapeIds(doc, selection).length, [doc, selection]);
+  const graphics = useMemo(() => (eraser ? eraserTargets(doc, selection).graphics.length : 0), [eraser, doc, selection]);
+  if (!n || graphics) return null;
+  return (
+    <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5" data-testid="clip-notice">
+      <div className="flex items-center gap-2 text-sm font-semibold text-amber-200">
+        <Icon name="rect" size={14} />
+        {n > 1 ? t("editor.brush.clipActiveMany", { n }) : t("editor.brush.clipActive")}
+      </div>
+      <p className="mt-1 text-[11px] leading-relaxed text-amber-100/70">{t("editor.brush.clipHint")}</p>
+      <Button className="mt-2 w-full" onClick={() => useEditor.getState().select([])} data-testid="clip-clear">
+        <Icon name="x" size={14} /> {t("editor.brush.clipClear")}
+      </Button>
+    </div>
   );
 }
 
@@ -889,7 +941,7 @@ export function BrushProps({ el }: { el: BrushElement }) {
                 e,
                 l === "solid"
                   ? { line: undefined, spacing: undefined, accent: undefined, flipSide: undefined }
-                  : { line: l, rough: undefined, accent: lineTakesAccent(l) ? (e.accent ?? DEFAULT_ACCENT) : undefined, flipSide: l === "cliff" ? e.flipSide : undefined },
+                  : { line: l, rough: undefined, tip: undefined, accent: lineTakesAccent(l) ? (e.accent ?? DEFAULT_ACCENT) : undefined, flipSide: l === "cliff" ? e.flipSide : undefined },
               ),
             )
           }
@@ -906,6 +958,14 @@ export function BrushProps({ el }: { el: BrushElement }) {
         />
       </Section>
       {line === "solid" && (
+        <Section title={t("editor.brush.tip")}>
+          <TipPicker
+            value={el.tip === "square" ? "square" : "round"}
+            onChange={(tip) => upd((e) => restyleBrush(e, tip === "square" ? { tip: "square", rough: undefined } : { tip: undefined }))}
+          />
+        </Section>
+      )}
+      {line === "solid" && el.tip !== "square" && (
         <Section title={t("editor.brush.rough")} right={<Pct v={el.rough ?? 0} />}>
           <Slider
             value={el.rough ?? 0}
@@ -970,6 +1030,15 @@ export function BrushProps({ el }: { el: BrushElement }) {
           </div>
         )}
       </Section>}
+      {el.clip?.length ? (
+        <div className="mb-4 rounded-lg border border-slate-700 bg-slate-800/60 p-2.5" data-testid="brush-clipped">
+          <div className="text-sm font-semibold text-slate-200">{t("editor.brush.clipped")}</div>
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-400">{t("editor.brush.clippedHint")}</p>
+          <Button className="mt-2 w-full" onClick={() => upd((e) => fitBrushBox({ ...e, clip: undefined }))} data-testid="brush-unclip">
+            {t("editor.brush.clipRemove")}
+          </Button>
+        </div>
+      ) : null}
       <div className="mb-4 flex flex-col gap-2">
         {erased > 0 && (
           <Button className="w-full" onClick={() => upd((e) => ({ ...e, ops: e.ops.filter((o) => !o.erase) }))} data-testid="brush-restore">
@@ -987,6 +1056,7 @@ export function BrushProps({ el }: { el: BrushElement }) {
               lineSpacing: el.spacing ?? 1,
               accent: el.accent ?? cur.accent,
               rough: el.rough ?? 0,
+              tip: el.tip === "square" ? "square" : "round",
               flipSide: !!el.flipSide,
               color: el.color,
               texture: el.texture ?? null,

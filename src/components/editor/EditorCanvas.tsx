@@ -24,7 +24,8 @@ import {
 import { assetElement, pathElement, shapeElement, snapBox, uploadElement } from "@/lib/editor/factory";
 import { relayoutText, FONT_STACKS, LINE_HEIGHT } from "@/lib/editor/text";
 import { uploadFiles } from "@/lib/editor/actions";
-import { addPass, brushElement, brushPx, erasePass, fullyErased, mergeTarget, ringPx, smoothStroke, styleFrom, type BrushStyle } from "@/lib/editor/brush";
+import { addPass, brushElement, brushPx, brushShows, erasePass, fullyErased, mergeTarget, ringPx, smoothStroke, styleFrom, type BrushStyle } from "@/lib/editor/brush";
+import { clipBox, clipFromSelection, clipTransform, inClip } from "@/lib/editor/clip";
 import { newSeed, scatterStamps } from "@/lib/editor/scatter";
 import { useBrush } from "@/lib/editor/brushStore";
 import { eraserTargets, maskFeather, maskHasRoom, maskPass } from "@/lib/editor/mask";
@@ -34,7 +35,7 @@ import { useUploadMap, useUploads } from "@/lib/client/uploads";
 import { useSession } from "@/lib/client/session";
 import { useI18n } from "@/lib/i18n";
 import { FEET_PER_CELL, LIMITS } from "@/lib/limits";
-import { LAYER_ORDER, type AssetDef, type AssetElement, type BrushElement, type MapContent, type MapElement, type TextElement } from "@/lib/types";
+import { LAYER_ORDER, type AssetDef, type AssetElement, type BrushElement, type ClipShape, type MapContent, type MapElement, type TextElement } from "@/lib/types";
 import ContextMenu, { type ContextMenuState } from "./ContextMenu";
 
 export const ASSET_MIME = "application/x-mapforge-asset";
@@ -106,8 +107,9 @@ type Gesture =
       max: number;
       smoothing: number;
       frame: number;
+      clip: ClipShape[] | null; // stamps only land inside the selected rectangles / ellipses
     }
-  | { kind: "erase"; raw: [number, number][]; size: number; base: Map<string, BrushElement>; frame: number }
+  | { kind: "erase"; raw: [number, number][]; size: number; base: Map<string, BrushElement>; frame: number; clip: ClipShape[] | null }
   | {
       kind: "mask"; // eraser / restore on the selected graphics
       raw: [number, number][];
@@ -136,6 +138,7 @@ export default function EditorCanvas() {
   const [dragOver, setDragOver] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
   const ringRef = useRef<SVGCircleElement>(null);
+  const squareRingRef = useRef<SVGRectElement>(null);
   // The stroke being painted is drawn on its own layer on top of the map (and committed on
   // release), so the browser doesn't have to repaint the whole map on every pointer move.
   const [brushPreview, setBrushPreview] = useState<BrushElement | null>(null);
@@ -221,12 +224,7 @@ export default function EditorCanvas() {
   useEffect(
     () =>
       useBrush.subscribe(() => {
-        const ring = ringRef.current;
-        const p = lastPointer.current;
-        if (!ring || !p) return;
-        const s = useEditor.getState();
-        const b = useBrush.getState().settings;
-        ring.setAttribute("r", String(ringPx(b, s.tool === "eraser", s.doc?.grid.size || 70) / 2));
+        if (lastPointer.current) moveRing(lastPointer.current);
       }),
     [],
   );
@@ -395,6 +393,7 @@ export default function EditorCanvas() {
         max,
         smoothing: b.smoothing,
         frame: 0,
+        clip: clipFromSelection(s.doc, s.selection),
       };
       gesture.current = g;
       setScatterPreview(scatterStep(g, s.view.zoom));
@@ -408,7 +407,9 @@ export default function EditorCanvas() {
         toast(t(layer.locked ? "editor.brush.layerLocked" : "editor.brush.layerHidden"), "error");
         return;
       }
-      const style = styleFrom(b, grid);
+      // Selected rectangles / ellipses limit where the paint lands.
+      const clip = clipFromSelection(s.doc, s.selection);
+      const style: BrushStyle = { ...styleFrom(b, grid), ...(clip ? { clip } : {}) };
       const size = brushPx(b.size, grid);
       const straight = e.shiftKey && lastBrushEnd;
       const start = straight ? lastBrushEnd! : e.shiftKey ? snapPt(world, e.altKey) : world;
@@ -460,7 +461,7 @@ export default function EditorCanvas() {
         return;
       }
       s.beginGesture();
-      const g: Gesture = { kind: "erase", raw: [[world.x, world.y]], size, base: new Map(), frame: 0 };
+      const g: Gesture = { kind: "erase", raw: [[world.x, world.y]], size, base: new Map(), frame: 0, clip: clipFromSelection(s.doc, s.selection) };
       gesture.current = g;
       eraseStep(g, s.view.zoom);
       return;
@@ -709,7 +710,7 @@ export default function EditorCanvas() {
     const b = useBrush.getState().settings;
     const grid = s.doc?.grid.size || 70;
     const pts = g.straight ? g.raw : smoothStroke(g.raw, brushPx(b.scatterScale, grid), g.smoothing, zoom);
-    return scatterStamps(pts, {
+    const stamps = scatterStamps(pts, {
       assets: g.assets,
       grid,
       scale: b.scatterScale,
@@ -723,6 +724,8 @@ export default function EditorCanvas() {
       seed: g.seed,
       max: g.max,
     });
+    // Limited to selected shapes: only stamps whose centre lands inside are kept.
+    return g.clip ? stamps.filter((el) => inClip(g.clip!, el.x + el.width / 2, el.y + el.height / 2)) : stamps;
   };
 
   /** Applies the eraser stroke to every editable painted element it has touched so far. */
@@ -733,8 +736,10 @@ export default function EditorCanvas() {
     const r = g.size / 2;
     const recent = g.raw.slice(-2);
     const open = new Set(doc.layers.filter((l) => l.visible && !l.locked).map((l) => l.id));
+    const limit = g.clip ? clipBox(g.clip) : null;
     for (const el of doc.elements) {
       if (el.type !== "brush" || g.base.has(el.id) || el.locked || !open.has(el.layer)) continue;
+      if (limit && !intersects(aabb(el), limit)) continue;
       const b = aabb(el);
       if (recent.some(([x, y]) => x >= b.x - r && x <= b.x + b.width + r && y >= b.y - r && y <= b.y + b.height + r)) g.base.set(el.id, el);
     }
@@ -749,7 +754,7 @@ export default function EditorCanvas() {
     });
     if (!ids.length) return;
     const pts = smoothStroke(g.raw, g.size, 0.2, zoom);
-    s.updateElements(ids, (el) => (el.type === "brush" ? erasePass(g.base.get(el.id)!, pts, g.size) : el), { history: false });
+    s.updateElements(ids, (el) => (el.type === "brush" ? erasePass(g.base.get(el.id)!, pts, g.size, g.clip) : el), { history: false });
   };
 
   /** Applies the eraser / restore stroke to the selected graphics (only those it changes). */
@@ -776,21 +781,34 @@ export default function EditorCanvas() {
   };
 
   /** Brush / eraser outline following the pointer (updated directly - no re-render per move). */
-  const moveRing = (world: Pt | null) => {
+  function moveRing(world: Pt | null) {
     const ring = ringRef.current;
-    if (!ring) return;
+    const sq = squareRingRef.current;
+    if (!ring || !sq) return;
     const s = useEditor.getState();
     if (!world || (s.tool !== "brush" && s.tool !== "eraser") || !s.doc) {
       ring.setAttribute("visibility", "hidden");
+      sq.setAttribute("visibility", "hidden");
       return;
     }
     const b = useBrush.getState().settings;
     const px = ringPx(b, s.tool === "eraser", s.doc.grid.size || 70);
-    ring.setAttribute("cx", String(world.x));
-    ring.setAttribute("cy", String(world.y));
-    ring.setAttribute("r", String(px / 2));
-    ring.setAttribute("visibility", "visible");
-  };
+    // Square brush tip: a square outline (the eraser stays round).
+    const square = s.tool === "brush" && b.kind === "paint" && b.line === "solid" && b.tip === "square";
+    const [show, hide] = square ? [sq, ring] : [ring, sq];
+    hide.setAttribute("visibility", "hidden");
+    if (square) {
+      sq.setAttribute("x", String(world.x - px / 2));
+      sq.setAttribute("y", String(world.y - px / 2));
+      sq.setAttribute("width", String(px));
+      sq.setAttribute("height", String(px));
+    } else {
+      ring.setAttribute("cx", String(world.x));
+      ring.setAttribute("cy", String(world.y));
+      ring.setAttribute("r", String(px / 2));
+    }
+    show.setAttribute("visibility", "visible");
+  }
 
   const onPointerUp = () => {
     const g = gesture.current;
@@ -835,9 +853,11 @@ export default function EditorCanvas() {
       case "brush": {
         if (g.frame) cancelAnimationFrame(g.frame);
         const el = paintStep(g, s.view.zoom);
-        if (g.base) s.updateElements([g.base.id], () => el);
-        else s.addElements([el], false);
         setBrushPreview(null);
+        if (g.base) s.updateElements([g.base.id], () => el);
+        else if (brushShows(el)) s.addElements([el], false);
+        // The whole stroke lies outside the selected rectangles / ellipses: nothing to add.
+        else toast(t("editor.brush.clipMiss"), "error");
         const last = g.raw[g.raw.length - 1];
         lastBrushEnd = { x: last[0], y: last[1] };
         break;
@@ -991,6 +1011,9 @@ export default function EditorCanvas() {
   const cursor =
     panning ? "grabbing" : spaceDown || tool === "pan" ? "grab" : tool === "text" ? "text" : tool === "select" ? "default" : "crosshair";
   const painting = (tool === "brush" || tool === "eraser") && !spaceDown;
+  // Eraser on selected graphics ignores the shapes; otherwise selected rectangles / ellipses limit painting.
+  const erasingGraphics = tool === "eraser" && selectedEls.some((el) => el.type === "asset");
+  const paintClip = painting && !erasingGraphics ? clipFromSelection(doc, selection) : null;
   // Eraser on selected graphics: green outline while it paints erased parts back.
   const restoring = tool === "eraser" && eraserRestore && selectedEls.some((el) => el.type === "asset");
 
@@ -1207,6 +1230,25 @@ export default function EditorCanvas() {
                 </g>
               </>
             )}
+            {paintClip && (
+              // Where paint can land: the selected rectangles / ellipses ("marching ants").
+              <g fill="none" pointerEvents="none" data-testid="paint-clip">
+                {paintClip.map((c, i) => {
+                  const shape = (stroke: string, dash?: string) =>
+                    c.shape === "ellipse" ? (
+                      <ellipse cx={c.w / 2} cy={c.h / 2} rx={c.w / 2} ry={c.h / 2} transform={clipTransform(c)} stroke={stroke} strokeDasharray={dash} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                    ) : (
+                      <rect width={c.w} height={c.h} rx={c.r || undefined} transform={clipTransform(c)} stroke={stroke} strokeDasharray={dash} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+                    );
+                  return (
+                    <g key={i}>
+                      {shape("#0f172a")}
+                      {shape("#fbbf24", "6 4")}
+                    </g>
+                  );
+                })}
+              </g>
+            )}
             {scatterPreview && (
               <g data-testid="scatter-preview">
                 {scatterPreview.map((el) => (
@@ -1222,6 +1264,14 @@ export default function EditorCanvas() {
               strokeWidth={1.5 / z}
               strokeDasharray={tool === "eraser" ? `${4 / z} ${3 / z}` : undefined}
               data-testid="brush-ring"
+            />
+            <rect
+              ref={squareRingRef}
+              visibility="hidden"
+              fill="none"
+              stroke="#fbbf24"
+              strokeWidth={1.5 / z}
+              data-testid="brush-ring-square"
             />
           </g>
         </svg>

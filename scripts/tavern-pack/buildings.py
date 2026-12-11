@@ -650,22 +650,33 @@ def end_grain(s, x, y, w, h, base="#7a5230"):
 
 
 def plaster(s, x, y, w, h):
+    """Lime plaster infill: warm off-white with darker weathered edges, trowel marks, cracks and a few
+    patches where the wattle shows through."""
     rng = s.rng
-    parts = [rect(x, y, w, h, fill=s.lg([(0, "#ece2c8"), (1, "#d3c4a0")]))]
-    parts.append(speckle(s, x, y, w, h, int(w * h / 22), ["#b5a482", "#fff8e6", "#9a8a68"], 0.25, 0.7, 0.45))
+    parts = [rect(x, y, w, h, fill=s.lg([(0, "#efe5cc"), (0.55, "#e2d5b4"), (1, "#c4b28a")]))]
+    # dirt creeping in from the timber edges
+    parts.append(rect(x, y, w, h, fill=s.lg([(0, "#6a5636", 0.35), (0.25, "#6a5636", 0), (0.75, "#6a5636", 0), (1, "#6a5636", 0.4)])))
+    trowel = []
+    for _ in range(int(w / 9)):
+        tx, ty = x + rng.uniform(0, w), y + rng.uniform(1, h - 1)
+        trowel.append(f"M{f(tx)} {f(ty)}q{f(rng.uniform(3, 6))} {f(rng.uniform(-1.5, 1.5))} {f(rng.uniform(7, 12))} 0")
+    parts.append(path("".join(trowel), fill="none", stroke="#fffaf0", stroke_opacity="0.3", stroke_width="0.7", stroke_linecap="round"))
+    parts.append(path("".join(trowel), fill="none", stroke="#9a8a68", stroke_opacity="0.18", stroke_width="0.5", transform="translate(0.5 0.7)"))
+    parts.append(speckle(s, x, y, w, h, int(w * h / 14), ["#b5a482", "#fff8e6", "#8a7a58"], 0.25, 0.7, 0.5))
     cracks = []
-    for _ in range(max(1, int(w / 90))):
+    for _ in range(max(1, int(w / 60))):
         cx, cy = x + rng.uniform(8, w - 8), y + rng.uniform(3, h - 3)
         pts = [(cx, cy)]
-        for _ in range(4):
+        for _ in range(5):
             cx += rng.uniform(1.5, 4)
             cy += rng.uniform(-2, 2)
             pts.append((cx, cy))
         cracks.append(P(pts, close=False))
-    parts.append(path("".join(cracks), fill="none", stroke="#7a6a4a", stroke_width="0.45", stroke_opacity="0.7"))
-    for _ in range(max(1, int(w / 120))):
-        px = x + rng.uniform(10, w - 20)
-        parts.append(path(blob(px, y + h * rng.uniform(0.3, 0.7), rng.uniform(5, 9), rng.uniform(2.5, 4), 7, 0.3, rng), fill="#b59a70", fill_opacity="0.35"))
+    parts.append(path("".join(cracks), fill="none", stroke="#6a5a3a", stroke_width="0.5", stroke_opacity="0.8"))
+    for _ in range(max(1, int(w / 110))):
+        px = x + rng.uniform(10, w - 24)
+        parts.append(path(blob(px, y + h * rng.uniform(0.3, 0.7), rng.uniform(6, 10), rng.uniform(2.5, 4), 7, 0.3, rng), fill="#a8946a",
+                          fill_opacity="0.35"))
     return g(parts)
 
 
@@ -749,9 +760,16 @@ def post(seed):
 
 def door_frame(s, W):
     """Posts at both ends + stone threshold between them."""
-    parts = [rect(8, 2, W - 16, WT - 4, fill="#8a8478")]
-    parts.append(speckle(s, 8, 2, W - 16, WT - 4, int(W / 2), ["#5a554c", "#c9c2b0"], 0.25, 0.6, 0.5))
-    parts.append(rect(8, 2, W - 16, WT - 4, fill=s.lg([(0, "#fff", 0.12), (1, "#000", 0.2)])))
+    parts = [rect(8, 2, W - 16, WT - 4, fill="#6e6a60")]
+    rng = s.rng
+    xx = 8
+    while xx < W - 8:
+        sw = min(W - 8 - xx, rng.uniform(16, 26))
+        parts.append(rect(xx + 0.6, 2.6, sw - 1.2, WT - 5.2, rx=1, fill=vary("#9a9384", rng, l=0.05)))
+        xx += sw
+    parts.append(speckle(s, 8, 2, W - 16, WT - 4, int(W / 1.5), ["#5a554c", "#d9d2c0"], 0.25, 0.6, 0.5))
+    parts.append(rect(8, 2, W - 16, WT - 4, fill=s.lg([(0, "#fff", 0.18), (0.5, "#fff", 0), (1, "#000", 0.3)])))
+    parts.append(rect(8, 2, W - 16, WT - 4, fill=s.lg([(0, "#3a2a18", 0), (0.4, "#3a2a18", 0.25), (0.6, "#3a2a18", 0.25), (1, "#3a2a18", 0)], 0, 0, 1, 0)))
     parts.append(path(f"M8 2H{W - 8}M8 {WT - 2}H{W - 8}", stroke="#2a2622", stroke_width="1"))
     parts.append(end_grain(s, 0, 0, 10, WT, "#5a3a1c"))
     parts.append(end_grain(s, W - 10, 0, 10, WT, "#5a3a1c"))

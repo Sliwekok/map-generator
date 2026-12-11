@@ -1,0 +1,30 @@
+{
+  "name": {"en": "Wilds", "pl": "Dzicz"},
+  "description": {"en": "Oaks, birches, willows, bushes, flowers, reeds, stumps, mossy rocks and forest-floor details", "pl": "Dęby, brzozy, wierzby, krzewy, kwiaty, trzciny, pniaki, omszałe skały i detale runa leśnego"},
+  "access": "user",
+  "order": 33,
+  "assets": {
+    "n-oak": {"name": {"en": "Great oak", "pl": "Wielki dąb"}, "cells": [3, 3], "tags": ["tree", "oak", "forest", "drzewo", "dąb", "las"]},
+    "n-birch": {"name": {"en": "Birch", "pl": "Brzoza"}, "cells": [2, 2], "tags": ["tree", "birch", "forest", "drzewo", "brzoza"]},
+    "n-willow": {"name": {"en": "Weeping willow", "pl": "Wierzba płacząca"}, "cells": [3, 3], "tags": ["tree", "willow", "river", "drzewo", "wierzba"]},
+    "n-autumn-tree": {"name": {"en": "Autumn tree", "pl": "Jesienne drzewo"}, "cells": [2, 2], "tags": ["tree", "autumn", "fall", "drzewo", "jesień"]},
+    "n-snowy-fir": {"name": {"en": "Snowy fir", "pl": "Ośnieżona jodła"}, "cells": [2, 2], "tags": ["tree", "fir", "pine", "snow", "winter", "drzewo", "jodła", "śnieg", "zima"]},
+    "n-berry-bush": {"name": {"en": "Berry bush", "pl": "Krzak z jagodami"}, "tags": ["bush", "berries", "krzak", "jagody"]},
+    "n-flowering-bush": {"name": {"en": "Flowering bush", "pl": "Kwitnący krzew"}, "tags": ["bush", "flowers", "krzew", "kwiaty"]},
+    "n-hedge": {"name": {"en": "Hedge", "pl": "Żywopłot"}, "cells": [3, 1], "tags": ["hedge", "bush", "wall", "żywopłot", "krzewy"]},
+    "n-ferns": {"name": {"en": "Ferns", "pl": "Paprocie"}, "tags": ["fern", "plant", "forest", "paproć", "roślina"]},
+    "n-reeds": {"name": {"en": "Reeds & cattails", "pl": "Trzciny i pałki"}, "tags": ["reeds", "cattail", "water", "trzcina", "pałka", "woda"]},
+    "n-flowers": {"name": {"en": "Wildflowers", "pl": "Polne kwiaty"}, "tags": ["flowers", "meadow", "kwiaty", "łąka"]},
+    "n-stump": {"name": {"en": "Tree stump", "pl": "Pniak"}, "tags": ["stump", "tree", "wood", "pniak", "pień"]},
+    "n-mossy-rock": {"name": {"en": "Mossy boulder", "pl": "Omszały głaz"}, "cells": [2, 2], "tags": ["rock", "boulder", "moss", "skała", "głaz", "mech"]},
+    "n-stones": {"name": {"en": "Scattered stones", "pl": "Rozrzucone kamienie"}, "tags": ["stones", "rocks", "pebbles", "kamienie", "otoczaki"]},
+    "n-lily-pads": {"name": {"en": "Lily pads", "pl": "Lilie wodne"}, "tags": ["water", "lily", "pond", "lilie", "staw", "woda"]},
+    "n-fallen-tree": {"name": {"en": "Fallen tree", "pl": "Powalone drzewo"}, "cells": [4, 1.2], "tags": ["tree", "log", "fallen", "drzewo", "kłoda", "powalone"]},
+    "n-fairy-ring": {"name": {"en": "Fairy ring", "pl": "Czarci krąg"}, "cells": [2, 2], "tags": ["mushrooms", "ring", "magic", "grzyby", "krąg", "magia"]},
+    "n-leaf-pile": {"name": {"en": "Leaf pile", "pl": "Sterta liści"}, "tags": ["leaves", "autumn", "liście", "jesień"]}
+  },
+  "patterns": {
+    "n-meadow": {"name": {"en": "Meadow", "pl": "Łąka"}},
+    "n-moss": {"name": {"en": "Moss", "pl": "Mech"}}
+  }
+}

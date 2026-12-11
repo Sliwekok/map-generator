@@ -1,10 +1,11 @@
 import { memo, useMemo } from "react";
-import type { AssetDef, BrushElement, BrushOp, GraphicMask, LayerId, LayerState, MapContent, MapElement, PatternDef } from "@/lib/types";
+import type { AssetDef, BrushElement, BrushOp, ClipShape, GraphicMask, LayerId, LayerState, MapContent, MapElement, PatternDef } from "@/lib/types";
 import { LAYER_ORDER } from "@/lib/types";
 import { FONT_STACKS, LINE_HEIGHT } from "@/lib/editor/text";
 import { pathD } from "@/lib/editor/geometry";
 import { featherOf, mainSize, smoothD } from "@/lib/editor/brushShape";
-import { cliffD, dashArray, LINE, lineTakesEdge, lineTakesTexture, opSeed, roughD } from "@/lib/editor/brushLines";
+import { cliffD, dashArray, LINE, lineTakesEdge, lineTakesTexture, opSeed, roughD, squareD } from "@/lib/editor/brushLines";
+import { clipTransform } from "@/lib/editor/clip";
 import { assetImage } from "@/lib/client/assetImages";
 
 export interface RenderLookups {
@@ -527,27 +528,77 @@ function Masked({ mask, uid, w, h, children }: { mask: GraphicMask; uid: string;
   );
 }
 
+/** The shapes of a clip region (rectangles / ellipses placed by their matrices). */
+function ClipShapes({ clips }: { clips: ClipShape[] }) {
+  return (
+    <>
+      {clips.map((c, i) =>
+        c.shape === "ellipse" ? (
+          <ellipse key={i} cx={c.w / 2} cy={c.h / 2} rx={c.w / 2} ry={c.h / 2} transform={clipTransform(c)} />
+        ) : (
+          <rect key={i} width={c.w} height={c.h} rx={c.r || undefined} transform={clipTransform(c)} />
+        ),
+      )}
+    </>
+  );
+}
+
+/** Id of the clip path of an eraser pass limited to selected shapes. */
+const opClipId = (uid: string, i: number) => `${uid}-oc${i}`;
+/** `clip-path` of an eraser pass (undefined when it isn't limited). */
+const opClip = (el: BrushElement, uid: string, i: number) => (el.ops[i].erase && el.ops[i].clip?.length ? `url(#${opClipId(uid, i)})` : undefined);
+
 /**
- * A painted element. Without eraser passes it is plain SVG strokes: edge colour, then paint
- * colour, then texture. With eraser passes every pass is drawn into a mask (white = paint,
- * black = eraser, in order) that reveals the colour / texture, with a wider mask below it for
- * the edge. Textures are anchored to the map, so strokes that touch continue seamlessly.
+ * A painted element, limited to its clip region when it has one (paint laid while rectangles /
+ * ellipses were selected). Clipping the finished drawing keeps soft edges and outlines inside.
  */
-function BrushView({
-  el,
-  uid,
-  idPrefix,
-  pattern,
-  textureUrl,
-  interactive,
-}: {
+function BrushView(props: BrushBodyProps) {
+  const { el, uid } = props;
+  const opClips = el.ops.some((o) => o.erase && o.clip?.length);
+  if (!el.clip?.length && !opClips) return <BrushBody {...props} />;
+  return (
+    <>
+      <defs>
+        {el.clip?.length && (
+          <clipPath id={`${uid}-clip`}>
+            <ClipShapes clips={el.clip} />
+          </clipPath>
+        )}
+        {el.ops.map((o, i) =>
+          o.erase && o.clip?.length ? (
+            <clipPath key={i} id={opClipId(uid, i)}>
+              <ClipShapes clips={o.clip} />
+            </clipPath>
+          ) : null,
+        )}
+      </defs>
+      {el.clip?.length ? (
+        <g clipPath={`url(#${uid}-clip)`}>
+          <BrushBody {...props} />
+        </g>
+      ) : (
+        <BrushBody {...props} />
+      )}
+    </>
+  );
+}
+
+interface BrushBodyProps {
   el: BrushElement;
   uid: string;
   idPrefix: string;
   pattern?: PatternDef;
   textureUrl?: string;
   interactive?: boolean;
-}) {
+}
+
+/**
+ * A painted element. Without eraser passes it is plain SVG strokes: edge colour, then paint
+ * colour, then texture. With eraser passes every pass is drawn into a mask (white = paint,
+ * black = eraser, in order) that reveals the colour / texture, with a wider mask below it for
+ * the edge. Textures are anchored to the map, so strokes that touch continue seamlessly.
+ */
+function BrushBody({ el, uid, idPrefix, pattern, textureUrl, interactive }: BrushBodyProps) {
   const w = el.width;
   const h = el.height;
   const spread = featherOf(el.softness, mainSize(el));
@@ -583,8 +634,8 @@ function BrushView({
     </g>
   );
 
-  // Line styles and rough outlines have their own renderer; plain strokes keep the one below.
-  if (el.line || el.rough) {
+  // Line styles, rough outlines and square tips have their own renderer; plain strokes keep the one below.
+  if (el.line || el.rough || el.tip) {
     return <StyledBrushView el={el} uid={uid} paths={paths} texture={texture || null} hit={hit || null} interactive={interactive} spread={spread} />;
   }
 
@@ -635,7 +686,7 @@ function BrushView({
   const mask = (extra: number, filter: string | undefined) => (
     <g {...round3} filter={filter}>
       {el.ops.map((o, i) => (
-        <path key={i} d={paths[i]} stroke={o.erase ? "#000" : "#fff"} strokeWidth={o.erase ? o.size : o.size + extra} />
+        <path key={i} d={paths[i]} stroke={o.erase ? "#000" : "#fff"} strokeWidth={o.erase ? o.size : o.size + extra} clipPath={opClip(el, uid, i)} />
       ))}
     </g>
   );
@@ -704,10 +755,16 @@ function styleParts(el: BrushElement, paths: string[], textureFill: string | nul
   };
   switch (el.line) {
     case undefined: {
-      // Rough outline: a filled band, outlined by stroking the same shape under it.
+      // Rough outline or square tip: a filled band, outlined by stroking the same shape under it.
       const rough = el.rough ?? 0;
-      const d = (o: BrushOp, i: number) => cachedShape(o.points, `r${o.size}|${rough}|${el.id}|${i}`, () => roughD(o.points, o.size, rough, opSeed(el, i)));
-      if (edgeW) parts.push({ paint: el.edge!, outer: true, draw: (o, i, c) => <path key={i} d={d(o, i)} fill={c} stroke={c} strokeWidth={round(edgeW * 2)} /> });
+      const square = el.tip === "square";
+      const d = (o: BrushOp, i: number) =>
+        square
+          ? cachedShape(o.points, `s${o.size}`, () => squareD(o.points, o.size))
+          : cachedShape(o.points, `r${o.size}|${rough}|${el.id}|${i}`, () => roughD(o.points, o.size, rough, opSeed(el, i)));
+      const join = square ? "miter" : undefined;
+      if (edgeW)
+        parts.push({ paint: el.edge!, outer: true, draw: (o, i, c) => <path key={i} d={d(o, i)} fill={c} stroke={c} strokeWidth={round(edgeW * 2)} strokeLinejoin={join} /> });
       both((o, i, c) => <path key={i} d={d(o, i)} fill={c} stroke="none" />);
       break;
     }
@@ -820,7 +877,7 @@ function StyledBrushView({
   const maskOf = (p: StylePart) =>
     segments.map((sg, k) =>
       "erase" in sg ? (
-        <path key={`e${k}`} d={paths[sg.erase]} stroke="#000" strokeWidth={el.ops[sg.erase].size} />
+        <path key={`e${k}`} d={paths[sg.erase]} stroke="#000" strokeWidth={el.ops[sg.erase].size} clipPath={opClip(el, uid, sg.erase)} />
       ) : (
         <g key={`r${k}`}>
           {sg.run.map((i) => p.draw(el.ops[i], i, "#fff"))}

@@ -1,22 +1,26 @@
 // Brush painting helpers: element creation, merging passes, erasing, smoothing and the
 // curve used to draw strokes. Everything here is pure (no store / DOM access).
 
-import type { BrushElement, BrushLine, BrushOp, LayerId, MapContent, MapElement } from "@/lib/types";
+import type { BrushElement, BrushLine, BrushOp, ClipShape, LayerId, MapContent, MapElement } from "@/lib/types";
 import { LIMITS } from "@/lib/limits";
 import { center, rotatePt, simplify, type Box, type Pt } from "./geometry";
 import { newId } from "./store";
 import { featherOf } from "./brushShape";
-import { lineTakesAccent, lineTakesEdge, lineTakesSpacing, lineTakesTexture, roughGrowth } from "./brushLines";
+import { inSquareSweep, lineTakesAccent, lineTakesEdge, lineTakesSpacing, lineTakesTexture, roughGrowth } from "./brushLines";
+import { clipBox, inClip, localizeClips, sameClips, shiftClips } from "./clip";
 
 export { featherOf, mainSize, smoothD } from "./brushShape";
 
 export type ScatterRotate = "random" | "follow" | "none";
+export type BrushTip = "round" | "square";
 
 /** Brush settings as the painter UI keeps them (sizes are in grid cells, so they suit any map). */
 export interface BrushSettings {
   /** Paint a band of colour / texture, or scatter library graphics along the stroke. */
   kind: "paint" | "scatter";
   size: number; // cells
+  /** Shape of the brush tip (solid strokes): round, or a square stamp (handy for grid-aligned floors). */
+  tip: BrushTip;
   color: string;
   texture: string | null; // pattern id or "u:<uploadId>"
   textureScale: number; // tile = cells
@@ -52,13 +56,14 @@ export interface BrushSettings {
 
 export const DEFAULT_BRUSH: BrushSettings = {
   size: 0.6,
+  tip: "round",
   color: "#3f7fb5",
   texture: null,
   textureScale: 1,
   softness: 0.0,
   smoothing: 0.0,
   edge: true,
-  edgeColor: "#6b5a3e",
+  edgeColor: "#000000",
   edgeWidth: 0.08,
   opacity: 1,
   layer: "terrain",
@@ -69,7 +74,7 @@ export const DEFAULT_BRUSH: BrushSettings = {
   kind: "paint",
   line: "solid",
   lineSpacing: 1,
-  accent: "#4a3826",
+  accent: "#ffffff",
   rough: 0,
   flipSide: false,
   scatter: ["tree", "bush"],
@@ -129,7 +134,7 @@ export const BRUSH_PRESETS: BrushPreset[] = [
 ];
 
 /** What a paint preset leaves at its default unless it sets it (so no style leaks between presets). */
-const PAINT_RESET: Partial<BrushSettings> = { kind: "paint", line: "solid", lineSpacing: 1, rough: 0, flipSide: false };
+const PAINT_RESET: Partial<BrushSettings> = { kind: "paint", tip: "round", line: "solid", lineSpacing: 1, rough: 0, flipSide: false };
 
 /**
  * Settings a preset produces, given which textures / graphics the user can use. Returns null for a
@@ -154,11 +159,17 @@ export function presetSettings(
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 
+/** Half-width of a pass's paint around its centre line (rough outlines grow; a square tip reaches to its corners). */
+function halfWidth(el: Pick<BrushElement, "rough" | "line" | "tip">, size: number): number {
+  if (el.line) return size / 2;
+  if (el.tip === "square") return (size / 2) * Math.SQRT2;
+  return (size / 2) * (1 + roughGrowth(el.rough));
+}
+
 /** How far paint of one pass reaches beyond its centre line (stroke, edge, rough outline and feathering). */
-function reach(el: Pick<BrushElement, "softness" | "edge" | "edgeWidth" | "rough" | "line">, size: number): number {
-  const edge = el.edge && lineTakesEdge(el.line) ? (el.edgeWidth ?? 0) : 0;
-  const grow = el.line ? 0 : roughGrowth(el.rough);
-  return (size / 2) * (1 + grow) + edge + featherOf(el.softness, size) / 2 + 1;
+function reach(el: Pick<BrushElement, "softness" | "edge" | "edgeWidth" | "rough" | "line" | "tip">, size: number): number {
+  const edge = el.edge && lineTakesEdge(el.line) ? (el.edgeWidth ?? 0) * (el.tip === "square" && !el.line ? Math.SQRT2 : 1) : 0;
+  return halfWidth(el, size) + edge + featherOf(el.softness, size) / 2 + 1;
 }
 
 /** Local box of the painted (non-eraser) passes, including their reach. */
@@ -174,11 +185,35 @@ function paintBox(el: BrushElement): Box | null {
       y2 = Math.max(y2, y + m);
     }
   }
-  return x1 === Infinity ? null : { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
+  if (x1 === Infinity) return null;
+  if (el.clip?.length) {
+    // Paint outside the region never shows: the box only needs to cover what's inside it.
+    const c = clipBox(el.clip);
+    x1 = Math.max(x1, c.x - 1);
+    y1 = Math.max(y1, c.y - 1);
+    x2 = Math.min(x2, c.x + c.width + 1);
+    y2 = Math.min(y2, c.y + c.height + 1);
+    if (x2 <= x1 || y2 <= y1) return null;
+  }
+  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
 }
 
+/** Does any paint of the element show (false when every pass lies outside its clip region)? */
+export const brushShows = (el: BrushElement): boolean => paintBox(el) !== null;
+
 const shiftOps = (ops: BrushOp[], dx: number, dy: number): BrushOp[] =>
-  dx || dy ? ops.map((o) => ({ ...o, points: o.points.map(([x, y]) => [r1(x + dx), r1(y + dy)] as [number, number]) })) : ops;
+  dx || dy
+    ? ops.map((o) => ({
+        ...o,
+        points: o.points.map(([x, y]) => [r1(x + dx), r1(y + dy)] as [number, number]),
+        ...(o.clip ? { clip: shiftClips(o.clip, dx, dy) } : {}),
+      }))
+    : ops;
+
+/** Moves all local content (passes and clip regions) by dx / dy. */
+function shiftContent(el: BrushElement, dx: number, dy: number): Pick<BrushElement, "ops" | "clip"> {
+  return { ops: shiftOps(el.ops, dx, dy), ...(el.clip ? { clip: shiftClips(el.clip, dx, dy) } : {}) };
+}
 
 /**
  * Recomputes the element box after its passes or style changed, without moving any paint.
@@ -189,13 +224,13 @@ export function fitBrushBox(el: BrushElement): BrushElement {
   const b = paintBox(el);
   if (!b) return el;
   if (!el.rotation && !el.flipX && !el.flipY) {
-    return { ...el, x: el.x + b.x, y: el.y + b.y, width: Math.max(2, b.width), height: Math.max(2, b.height), ops: shiftOps(el.ops, -b.x, -b.y) };
+    return { ...el, x: el.x + b.x, y: el.y + b.y, width: Math.max(2, b.width), height: Math.max(2, b.height), ...shiftContent(el, -b.x, -b.y) };
   }
   const cx = el.width / 2;
   const cy = el.height / 2;
   const hx = Math.max(1, cx - b.x, b.x + b.width - cx);
   const hy = Math.max(1, cy - b.y, b.y + b.height - cy);
-  return { ...el, x: el.x + cx - hx, y: el.y + cy - hy, width: hx * 2, height: hy * 2, ops: shiftOps(el.ops, hx - cx, hy - cy) };
+  return { ...el, x: el.x + cx - hx, y: el.y + cy - hy, width: hx * 2, height: hy * 2, ...shiftContent(el, hx - cx, hy - cy) };
 }
 
 /** Converts a map point into the element's local (un-rotated, un-flipped) coordinates. */
@@ -223,6 +258,9 @@ export interface BrushStyle {
   accent?: string | null;
   rough?: number;
   flipSide?: true;
+  tip?: "square";
+  /** Region (map coordinates) the stroke is limited to - the selected rectangles / ellipses. */
+  clip?: ClipShape[];
 }
 
 /** Resolves UI settings (cells) into the pixel style stored on elements. Options a line style doesn't draw are left out. */
@@ -230,6 +268,7 @@ export function styleFrom(b: BrushSettings, grid: number): BrushStyle {
   const line = b.line === "solid" ? undefined : b.line;
   const texture = lineTakesTexture(line) ? b.texture : null;
   const edge = b.edge && lineTakesEdge(line);
+  const square = !line && b.tip === "square";
   return {
     color: b.color,
     texture,
@@ -242,8 +281,9 @@ export function styleFrom(b: BrushSettings, grid: number): BrushStyle {
     line,
     spacing: lineTakesSpacing(line) && Math.abs(b.lineSpacing - 1) > 0.001 ? b.lineSpacing : undefined,
     accent: lineTakesAccent(line) ? b.accent : undefined,
-    rough: !line && b.rough > 0 ? b.rough : undefined,
+    rough: !line && !square && b.rough > 0 ? b.rough : undefined,
     flipSide: line === "cliff" && b.flipSide ? true : undefined,
+    tip: square ? "square" : undefined,
   };
 }
 
@@ -269,18 +309,21 @@ export function brushElement(worldPts: [number, number][], size: number, style: 
     edge: style.edge,
     edgeWidth: style.edgeWidth,
     ...lineFields(style),
+    // The element starts at the map origin unrotated, so map coordinates are its local ones.
+    ...(style.clip?.length ? { clip: style.clip } : {}),
   };
   return fitBrushBox(el);
 }
 
 /** The line-style fields of a style, without undefined keys (elements stay compact). */
-export function lineFields(s: Pick<BrushStyle, "line" | "spacing" | "accent" | "rough" | "flipSide">): Partial<BrushElement> {
+export function lineFields(s: Pick<BrushStyle, "line" | "spacing" | "accent" | "rough" | "flipSide" | "tip">): Partial<BrushElement> {
   const out: Partial<BrushElement> = {};
   if (s.line) out.line = s.line;
   if (s.spacing !== undefined) out.spacing = s.spacing;
   if (s.accent) out.accent = s.accent;
   if (s.rough) out.rough = s.rough;
   if (s.flipSide) out.flipSide = true;
+  if (s.tip === "square" && !s.line) out.tip = "square";
   return out;
 }
 
@@ -300,14 +343,16 @@ export function addPass(el: BrushElement, worldPts: [number, number][], size: nu
  * copy its whole path into every stroke it touches. Returns the element unchanged when the
  * eraser misses it.
  */
-export function erasePass(el: BrushElement, worldPts: [number, number][], size: number): BrushElement {
+export function erasePass(el: BrushElement, worldPts: [number, number][], size: number, clip?: ClipShape[] | null): BrushElement {
   const local = worldPts.map(([x, y]) => {
     const l = toLocal(el, { x, y });
     return [r1(l.x), r1(l.y)] as [number, number];
   });
   const runs = runsNear(local, el.width, el.height, size / 2 + 1);
   if (!runs.length) return el;
-  return capOps({ ...el, ops: [...el.ops, ...runs.map((points) => ({ erase: true as const, size, points }))] });
+  // Limited to selected shapes: every run carries the region, in the element's own coordinates.
+  const c = clip?.length ? localizeClips(clip, (p) => toLocal(el, p)) : undefined;
+  return capOps({ ...el, ops: [...el.ops, ...runs.map((points) => ({ erase: true as const, size, points, ...(c ? { clip: c } : {}) }))] });
 }
 
 /**
@@ -381,7 +426,8 @@ export function sameStyle(el: BrushElement, s: BrushStyle): boolean {
     near(el.spacing ?? 1, s.spacing ?? 1) &&
     (el.accent ?? null)?.toLowerCase() === (s.accent ?? null)?.toLowerCase() &&
     near(el.rough, s.rough) &&
-    !!el.flipSide === !!s.flipSide
+    !!el.flipSide === !!s.flipSide &&
+    (el.tip ?? null) === (s.tip ?? null)
   );
 }
 
@@ -406,12 +452,29 @@ function opDist(op: BrushOp, x: number, y: number): number {
   return Math.sqrt(best);
 }
 
-/** Is the map point on visible paint of the element (not erased)? */
+/** Is the local point under a square tip dragged along the pass? */
+function inSquareOp(op: BrushOp, x: number, y: number): boolean {
+  const p = op.points;
+  const h = op.size / 2;
+  if (p.length === 1) return Math.abs(x - p[0][0]) <= h && Math.abs(y - p[0][1]) <= h;
+  for (let i = 1; i < p.length; i++) if (inSquareSweep(x, y, p[i - 1], p[i], h)) return true;
+  return false;
+}
+
+/** Does the pass cover the local point (inside its tip, and inside its own clip region if it has one)? */
+function covers(el: BrushElement, op: BrushOp, x: number, y: number): boolean {
+  if (op.clip && !inClip(op.clip, x, y)) return false;
+  if (!op.erase && el.tip === "square" && !el.line) return inSquareOp(op, x, y);
+  return opDist(op, x, y) <= op.size / 2;
+}
+
+/** Is the map point on visible paint of the element (not erased, inside its clip region)? */
 export function paintedAt(el: BrushElement, world: Pt): boolean {
   const { x, y } = toLocal(el, world);
+  if (!inClip(el.clip, x, y)) return false;
   let painted = false;
   for (const op of el.ops) {
-    if (opDist(op, x, y) <= op.size / 2) painted = !op.erase;
+    if (covers(el, op, x, y)) painted = !op.erase;
   }
   return painted;
 }
@@ -426,12 +489,18 @@ export function fullyErased(el: BrushElement): boolean {
     if (op.erase) continue;
     const later = el.ops.slice(i + 1).filter((o) => o.erase);
     if (!later.length) return false;
-    const half = (op.size / 2) * (1 + (el.line ? 0 : roughGrowth(el.rough))) + (el.edge && lineTakesEdge(el.line) ? (el.edgeWidth ?? 0) : 0);
+    const edgeW = el.edge && lineTakesEdge(el.line) ? (el.edgeWidth ?? 0) : 0;
+    const half = halfWidth(el, op.size) + edgeW;
+    // A square tip reaches its corners only along diagonals: samples off the square are skipped.
+    const square = el.tip === "square" && !el.line ? { ...op, size: op.size + edgeW * 2 } : null;
     for (const [x, y, nx, ny] of samples(op.points, Math.max(1, op.size / 4))) {
       for (const k of [-1, -0.5, 0, 0.5, 1]) {
         const sx = x + nx * half * k;
         const sy = y + ny * half * k;
-        if (!later.some((e) => opDist(e, sx, sy) <= e.size / 2)) return false;
+        // Outside the element's clip region nothing shows, so there is nothing to erase.
+        if (!inClip(el.clip, sx, sy)) continue;
+        if (square && !inSquareOp(square, sx, sy)) continue;
+        if (!later.some((e) => covers(el, e, sx, sy))) return false;
       }
     }
   }
@@ -519,7 +588,9 @@ export function mergeTarget(doc: MapContent, start: Pt, style: BrushStyle): Brus
   for (let i = doc.elements.length - 1; i >= 0; i--) {
     const el = doc.elements[i];
     if (el.type !== "brush" || el.locked || el.layer !== style.layer) continue;
-    if (sameStyle(el, style) && paintedAt(el, start)) return el;
+    // A stroke limited to selected shapes only continues paint limited to the very same shapes.
+    const clip = style.clip?.length ? localizeClips(style.clip, (p) => toLocal(el, p)) : undefined;
+    if (sameStyle(el, style) && sameClips(el.clip, clip) && paintedAt(el, start)) return el;
   }
   return null;
 }

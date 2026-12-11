@@ -3,6 +3,7 @@
 // in the editor, in thumbnails and in exports.
 
 import type { BrushElement, BrushLine } from "@/lib/types";
+import { simplify } from "./geometry";
 
 export type P = [number, number];
 
@@ -274,6 +275,61 @@ export function roughD(points: P[], size: number, rough: number, seed: number): 
     d += "Z";
   }
   return d;
+}
+
+// ---------------------------------------------------------------------------
+// Square brush tip
+// ---------------------------------------------------------------------------
+
+/** Convex hull (monotone chain) - always the same winding, so hulls fill together without holes. */
+function hull(pts: P[]): P[] {
+  const p = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: P, a: P, b: P) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: P[] = [];
+  for (const q of p) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+    lower.push(q);
+  }
+  const upper: P[] = [];
+  for (let i = p.length - 1; i >= 0; i--) {
+    const q = p[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop();
+    upper.push(q);
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+
+/**
+ * A square brush tip (axis-aligned in the element's own space) dragged along the curve: the
+ * union of the hulls of the square at both ends of every segment. Filled with the nonzero rule
+ * the pieces merge into one band with square ends and corners; stroking the same path (under
+ * the fill, with mitred joins) gives a square-cornered outline.
+ */
+export function squareD(points: P[], size: number): string {
+  const h = size / 2;
+  const curve = points.length < 3 ? points : flattenSmooth(points, Math.max(0.5, size / 8));
+  const poly = curve.length > 2 ? simplify(curve, Math.max(0.3, size * 0.02)) : curve;
+  const box = ([x, y]: P): P[] => [[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h]];
+  const ring = (q: P[]) => q.map(([x, y], i) => `${i ? "L" : "M"}${r1(x)} ${r1(y)}`).join("") + "Z";
+  if (!poly.length) return "";
+  if (poly.length === 1) return ring(hull(box(poly[0])));
+  let d = "";
+  for (let i = 1; i < poly.length; i++) d += ring(hull([...box(poly[i - 1]), ...box(poly[i])]));
+  return d;
+}
+
+/** Is the point within a square tip (half side h) dragged along the segment a-b? */
+export function inSquareSweep(x: number, y: number, a: P, b: P, h: number): boolean {
+  // Chebyshev distance to the segment is convex in t: narrow it down by ternary search.
+  const f = (t: number) => Math.max(Math.abs(x - a[0] - (b[0] - a[0]) * t), Math.abs(y - a[1] - (b[1] - a[1]) * t));
+  let lo = 0, hi = 1;
+  for (let k = 0; k < 40 && hi - lo > 1e-4; k++) {
+    const m1 = lo + (hi - lo) / 3;
+    const m2 = hi - (hi - lo) / 3;
+    if (f(m1) <= f(m2)) hi = m2;
+    else lo = m1;
+  }
+  return f((lo + hi) / 2) <= h + 1e-6;
 }
 
 /** Seed of one pass: stable for the element's lifetime (moving / restyling keeps the shape). */

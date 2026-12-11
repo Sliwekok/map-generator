@@ -37,6 +37,7 @@ function sanitize(b: BrushSettings): BrushSettings {
   const d = DEFAULT_BRUSH;
   return {
     size: clamp(b.size, BRUSH_LIMITS.size[0], BRUSH_LIMITS.size[1], d.size),
+    tip: b.tip === "square" ? "square" : "round",
     color: isColor(b.color) ? b.color : d.color,
     texture: typeof b.texture === "string" && /^[A-Za-z0-9_:-]{1,64}$/.test(b.texture) ? b.texture : null,
     textureScale: clamp(b.textureScale, 0.1, 10, d.textureScale),

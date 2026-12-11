@@ -14,6 +14,7 @@ import {
 } from "./types";
 import { DEFAULT_GRID_SIZE, LIMITS } from "./limits";
 import { cleanItemName } from "./itemName";
+import { sanitizeClips } from "./editor/clip";
 
 export function defaultLayers(): LayerState[] {
   return LAYER_ORDER.map((id) => ({ id, visible: true, locked: false }));
@@ -163,7 +164,8 @@ function sanitizeElement(raw: unknown): MapElement | null {
         }
         if (!points.length) continue;
         total += points.length;
-        ops.push({ ...(op.erase === true ? { erase: true as const } : {}), size: num(op.size, 0.5, B.maxSize, 20), points });
+        const opClip = op.erase === true ? sanitizeClips(op.clip) : undefined;
+        ops.push({ ...(op.erase === true ? { erase: true as const } : {}), size: num(op.size, 0.5, B.maxSize, 20), points, ...(opClip ? { clip: opClip } : {}) });
         if (total >= B.maxPoints) break;
       }
       if (!ops.some((o) => !o.erase)) return null;
@@ -171,7 +173,9 @@ function sanitizeElement(raw: unknown): MapElement | null {
       const edge = r.edge ? color(r.edge, "#3b2f23") : null;
       const line = BRUSH_LINES.includes(r.line as never) && r.line !== "solid" ? (r.line as BrushElement["line"]) : undefined;
       const spacing = num(r.spacing, 0.25, 4, 1);
-      const rough = line ? 0 : num(r.rough, 0, 1, 0);
+      const tip = !line && r.tip === "square" ? ("square" as const) : undefined;
+      const rough = line || tip ? 0 : num(r.rough, 0, 1, 0);
+      const clip = sanitizeClips(r.clip);
       return {
         ...base,
         type: "brush",
@@ -187,6 +191,8 @@ function sanitizeElement(raw: unknown): MapElement | null {
         ...(line && r.accent ? { accent: color(r.accent, "#4a3826") } : {}),
         ...(rough > 0 ? { rough } : {}),
         ...(line === "cliff" && r.flipSide === true ? { flipSide: true as const } : {}),
+        ...(tip ? { tip } : {}),
+        ...(clip ? { clip } : {}),
       };
     }
     default:
