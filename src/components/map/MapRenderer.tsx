@@ -1,5 +1,8 @@
 import { memo, useMemo } from "react";
-import type { AssetDef, BrushElement, BrushOp, ClipShape, GraphicMask, LayerId, LayerState, MapContent, MapElement, PatternDef } from "@/lib/types";
+import type {
+  AssetDef, BrushElement, BrushOp, ClipShape,
+  ElementColorOverwrite, GraphicMask, LayerId, LayerState, MapContent, MapElement, PatternDef
+} from "@/lib/types";
 import { LAYER_ORDER } from "@/lib/types";
 import { FONT_STACKS, LINE_HEIGHT } from "@/lib/editor/text";
 import { pathD } from "@/lib/editor/geometry";
@@ -455,6 +458,8 @@ export const ElementView = memo(function ElementView({ el, idPrefix = "m", inter
       break;
   }
 
+  if (el.colors) content = <ColorAdjusted colors={el.colors} uid={`${idPrefix}-${el.id}-cf`} w={w} h={h}>{content}</ColorAdjusted>;
+
   return (
     <g
       transform={elementTransform(el)}
@@ -474,6 +479,59 @@ export const ElementView = memo(function ElementView({ el, idPrefix = "m", inter
     </g>
   );
 });
+
+/**
+ * An item drawn with its colour adjustments, as an SVG filter (not CSS `filter`), so it looks the
+ * same in every browser and in the raster export. Mirrors the CSS filter functions of the same
+ * names, in sRGB like CSS. The filter area reaches past the item box, like Masked.
+ */
+function ColorAdjusted({ colors, uid, w, h, children }: { colors: ElementColorOverwrite; uid: string; w: number; h: number; children: React.ReactNode }) {
+  const brightness = 1 + (colors.brightness ?? 0);
+  const contrast = 1 + (colors.contrast ?? 0);
+  // saturate(a) then grayscale(b) = saturate(a * (1 - b)).
+  const saturation = (1 + (colors.saturate ?? 0)) * (1 - (colors.grayscale ?? 0));
+  const hue = colors.hue ?? 0;
+  const invert = colors.invert ?? 0;
+  const steps: React.ReactNode[] = [];
+  if (saturation !== 1) steps.push(<feColorMatrix key="s" type="matrix" values={saturateMatrix(saturation)} />);
+  if (hue) steps.push(<feColorMatrix key="h" type="hueRotate" values={String(hue)} />);
+  if (invert) steps.push(<Transfer key="i" slope={1 - 2 * invert} intercept={invert} />);
+  if (brightness !== 1) steps.push(<Transfer key="b" slope={brightness} intercept={0} />);
+  if (contrast !== 1) steps.push(<Transfer key="c" slope={contrast} intercept={0.5 - 0.5 * contrast} />);
+  if (!steps.length) return <>{children}</>;
+  return (
+    <>
+      <defs>
+        <filter id={uid} filterUnits="userSpaceOnUse" x={-w} y={-h} width={w * 3} height={h * 3} colorInterpolationFilters="sRGB">
+          {steps}
+        </filter>
+      </defs>
+      <g filter={`url(#${uid})`}>{children}</g>
+    </>
+  );
+}
+
+/** Same linear function on R, G and B (alpha untouched). */
+function Transfer({ slope, intercept }: { slope: number; intercept: number }) {
+  const s = round4(slope);
+  const i = round4(intercept);
+  return (
+    <feComponentTransfer>
+      <feFuncR type="linear" slope={s} intercept={i} />
+      <feFuncG type="linear" slope={s} intercept={i} />
+      <feFuncB type="linear" slope={s} intercept={i} />
+    </feComponentTransfer>
+  );
+}
+
+/** CSS saturate() as a full matrix - `type="saturate"` isn't allowed above 1 everywhere. */
+function saturateMatrix(v: number): string {
+  const r = [0.213, 0.715, 0.072];
+  const rows = [0, 1, 2].map((i) => [0, 1, 2].map((j) => round4(r[j] + (i === j ? 1 - r[j] : -r[j]) * v)));
+  return `${rows.map((row) => `${row.join(" ")} 0 0`).join(" ")} 0 0 0 1 0`;
+}
+
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
 
 // Mask path data, cached per points array like the brush strokes.
 const maskCache = new WeakMap<[number, number][], string>();

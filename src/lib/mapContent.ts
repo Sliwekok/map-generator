@@ -15,6 +15,7 @@ import {
 import { DEFAULT_GRID_SIZE, LIMITS } from "./limits";
 import { cleanItemName } from "./itemName";
 import { sanitizeClips } from "./editor/clip";
+import { sanitizeColors } from "./editor/colors";
 
 export function defaultLayers(): LayerState[] {
   return LAYER_ORDER.map((id) => ({ id, visible: true, locked: false }));
@@ -94,6 +95,7 @@ function sanitizeElement(raw: unknown): MapElement | null {
     flipX: r.flipX === true || undefined,
     flipY: r.flipY === true || undefined,
     name: cleanItemName(r.name),
+    colors: sanitizeColors(r.colors),
   };
   switch (r.type) {
     case "asset": {

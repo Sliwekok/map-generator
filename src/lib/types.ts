@@ -27,6 +27,19 @@ export interface BackgroundSettings {
   patternScale: number; // multiplier of grid size for one pattern tile
 }
 
+/**
+ * Colour adjustments of an item (see lib/editor/colors). Offsets, 0 / missing = unchanged.
+ * brightness / contrast / saturate: -1..1, hue: -180..180 degrees, grayscale / invert: 0..1.
+ */
+export interface ElementColorOverwrite {
+  brightness?: number;
+  contrast?: number;
+  saturate?: number;
+  hue?: number;
+  grayscale?: number;
+  invert?: number;
+}
+
 interface ElementBase {
   id: string;
   x: number; // top-left of the un-rotated box, map px
@@ -41,6 +54,8 @@ interface ElementBase {
   flipY?: boolean;
   /** Name given by the user (item list, context menu). Missing = default name from the asset / type. */
   name?: string;
+  /** Colour adjustments (brightness, hue, ...); missing = drawn as is. */
+  colors?: ElementColorOverwrite;
 }
 
 export interface AssetElement extends ElementBase {

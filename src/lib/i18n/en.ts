@@ -397,6 +397,9 @@ const en = {
       duplicate: "Duplicate (Ctrl+D)",
       closedPath: "Closed shape",
       fonts: { serif: "Serif", sans: "Sans", mono: "Mono", fantasy: "Fantasy" },
+      colors: "Colors",
+      colorsName: { brightness: "Brightness", contrast: "Contrast", saturate: "Saturation", hue: "Hue", grayscale: "Grayscale", invert: "Invert" },
+      resetColors: "Reset colors",
     },
     layers: {
       background: "Background",

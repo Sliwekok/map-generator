@@ -15,6 +15,7 @@ import { PanelResizer, usePanelWidth } from "./PanelResizer";
 import { PopupMenu, type MenuItem } from "./ContextMenu";
 import { RENAME_EVENT, useItemLabel } from "@/lib/editor/itemLabel";
 import { LIMITS } from "@/lib/limits";
+import { cleanColors, COLOR_ADJUSTMENTS, formatColorValue } from "@/lib/editor/colors";
 
 export default function RightPanel() {
   const { t } = useI18n();
@@ -195,6 +196,8 @@ function Properties() {
         </Section>
       )}
 
+      <ColorProps els={els} />
+
       <div className="flex gap-2">
         <Button className="flex-1" onClick={() => s().duplicateSelection()}>
           <Icon name="copy" size={16} /> {t("common.duplicate")}
@@ -204,6 +207,49 @@ function Properties() {
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Colour adjustments of the selected items (brightness, hue, ...). Sliders show the first item's
+ * values and set that one value on every selected item; a drag is one undo step.
+ */
+function ColorProps({ els }: { els: MapElement[] }) {
+  const { t } = useI18n();
+  const s = useEditor.getState;
+  const ids = els.map((e) => e.id);
+  const first = els[0].colors;
+  const adjusted = els.some((e) => e.colors);
+  return (
+    <Section title={t("editor.props.colors")}>
+      {COLOR_ADJUSTMENTS.map(({ key, min, max, step }) => {
+        const v = first?.[key] ?? 0;
+        return (
+          <div key={key} className="mb-1">
+            <div className="flex justify-between text-[11px] text-slate-400">
+              <span>{t(`editor.props.colorsName.${key}` as TKey)}</span>
+              <span className="tabular-nums">{formatColorValue(key, v)}</span>
+            </div>
+            <Slider
+              value={v}
+              min={min}
+              max={max}
+              step={step}
+              onStart={() => s().beginGesture()}
+              onEnd={() => s().endGesture()}
+              onChange={(nv) => s().updateElements(ids, (e) => ({ ...e, colors: cleanColors({ ...e.colors, [key]: nv }) }), { history: false })}
+            />
+          </div>
+        );
+      })}
+      <Button
+        className="mt-1 w-full px-2 py-1 text-xs"
+        disabled={!adjusted}
+        onClick={() => s().updateElements(ids, (e) => ({ ...e, colors: undefined }))}
+      >
+        {t("editor.props.resetColors")}
+      </Button>
+    </Section>
   );
 }
 

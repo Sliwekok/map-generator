@@ -399,6 +399,9 @@ const pl: Dict = {
       duplicate: "Duplikuj (Ctrl+D)",
       closedPath: "Kształt zamknięty",
       fonts: { serif: "Szeryfowa", sans: "Bezszeryfowa", mono: "Stała szerokość", fantasy: "Fantasy" },
+      colors: "Kolory",
+      colorsName: { brightness: "Jasność", contrast: "Kontrast", saturate: "Nasycenie", hue: "Odcień", grayscale: "Skala szarości", invert: "Negatyw" },
+      resetColors: "Resetuj kolory",
     },
     layers: {
       background: "Tło",
