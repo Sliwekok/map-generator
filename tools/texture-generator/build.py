@@ -6,6 +6,7 @@ try:
 except ImportError:
     PLUS = {}
 from hell import HELL
+from underdark import UNDERDARK
 from core import CORE
 
 OUT = os.environ.get("OUT", os.path.join(os.path.dirname(os.path.abspath(__file__)), "out"))
@@ -13,7 +14,7 @@ FORBIDDEN = [r"<!ENTITY|<!DOCTYPE", r"<(script|foreignObject|iframe|embed|object
              r"\son[a-z]+\s*=", r"javascript:|vbscript:", r"@import|expression\s*\(", r"url\(\s*(?!['\"]?#)", r"<style\b"]
 
 only = sys.argv[1:]
-sets = {"floors": FREE, "floors-plus": PLUS, "hell": HELL, **CORE}
+sets = {"floors": FREE, "floors-plus": PLUS, "hell": HELL, "underdark": UNDERDARK, **CORE}
 for grp, d in sets.items():
     os.makedirs(f"{OUT}/{grp}/patterns", exist_ok=True)
     for pid, fn in d.items():

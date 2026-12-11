@@ -1,6 +1,6 @@
 # Core pack generator (basic, extended, Dungeon Depths, Wilds)
 
-Source of the art in `assets/basic/`, `assets/extended/`, `assets/dungeon/`, `assets/wilds/`, `assets/woodland/` and `assets/castle/`.
+Source of the art in `assets/basic/`, `assets/extended/`, `assets/dungeon/`, `assets/wilds/`, `assets/woodland/`, `assets/castle/` and `assets/underdark/`.
 Every SVG there is drawn by these scripts (Python 3, standard library only), so colours, sizes and
 details can be changed here and regenerated instead of edited by hand.
 
@@ -9,6 +9,7 @@ python scripts/core-pack/build.py            # everything
 python scripts/core-pack/build.py p-pine d-  # only ids containing "p-pine" or "d-"
 python scripts/core-pack/build.py "^w-"     # only ids starting with "w-" (the Woodland group)
 python scripts/core-pack/build.py "^c-"     # only the Castle & Siege group
+python scripts/core-pack/build.py "^u-"     # only the Underdark group
 npm run assets:check
 ```
 
@@ -37,6 +38,19 @@ npm run assets:check
   every multiple of 50), so 3x1 walls, 2x1 gates and the 1x1 corner chain in any order. The corner joins a wall coming
   from the left (outer side down) with one coming from the top (outer side right); rotate it for the other corners.
   The 3x3 towers and the 4x3 gatehouse take walls on their middle row. Engines and wagons face the top edge.
+- Underdark group (`u-` ids): `ufungi.py` (zurkhwood single / young / grove, trillimac, barrelstalk, bluecaps, nightlight,
+  glowcaps violet / amber / green, torchstalks, timmask, tongue of madness, puffballs, ripplebark, fire lichen, ormu moss,
+  fungus ring, fungal carpet, tintable spore cloud), `ucrystals.py` (crystal clusters in five colours + tintable, large
+  cluster, faerzress spire, geode, shards, crystal vein, crystal pool, tintable cut / rough gem, gem pile, gem chest,
+  mithral vein, mine cart, chainable mine track straight / bend / buffer end), `uwebs.py` (corner web, orb web, web
+  across a passage, silk ground sheet, funnel lair, cocoon, cocoons, egg sac), `ucave.py` (stalagmite(s), cave column,
+  cave rocks, rimstone pools, chasm, fissure, rope bridge, bioluminescent pool, chainable glowing stream straight / bend,
+  tintable faerzress, spider shrine, spider statue, tintable faerie-fire lantern), `ufauna.py` (giant spider, myconid,
+  myconid sovereign, rothé, cave bats), `ulib.py` (shared helpers: mushroom cap, glowcaps, glow halos, crystal prisms,
+  gem, silk / orb web, top-down spider figure). Mine track and stream follow the path grid contract above (straight 1x2
+  on x=50, bend 2x2 top x=50 -> right y=150); the corner web is anchored in the top-left corner (rotate it for others).
+  Textures `u-cave-stone`, `u-fungal-floor`, `u-webbed-stone`, `u-glow-water` come from `tools/texture-generator/underdark.py`
+  (`python tools/texture-generator/build.py underdark`, then copy `out/underdark/patterns/*.svg` into `assets/underdark/patterns/`).
 - `clib.py` - shared helpers (tree crowns, conifers, grass, boulders, cut stone, water, coins);
   `lib.py` / `hlib.py` are copies of the hell-pack toolkit
 

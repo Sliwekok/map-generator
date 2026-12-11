@@ -3,7 +3,7 @@ before, so existing maps keep working) and writes the Dungeon (d-) and Wilds (n-
 
 usage: python scripts/core-pack/build.py [id-substring ...]
   Without arguments every registered item is rewritten. With arguments only matching ids are drawn
-  ("^w-" matches ids that start with "w-")
+  ("^w-" matches ids that start with "w-", "^u-" the Underdark group)
   (group.json files are still rewritten from the full registry, so that is safe).
   CORE_MODULES=nature,dungeon limits which drawing modules are imported (then group.json is only
   updated for the groups that were drawn).
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from reg import ASSETS  # noqa: E402
 
-MODULES = os.environ.get("CORE_MODULES", "nature,terrain,dungeon,structures,furniture,tokens,newdungeon,wilds,wtrees,wstones,wpaths,kwalls,ksiege,kbits,kcaravan").split(",")
+MODULES = os.environ.get("CORE_MODULES", "nature,terrain,dungeon,structures,furniture,tokens,newdungeon,wilds,wtrees,wstones,wpaths,kwalls,ksiege,kbits,kcaravan,ufungi,ucrystals,uwebs,ucave,ufauna").split(",")
 for _m in MODULES:
     importlib.import_module(_m.strip())
 
@@ -60,9 +60,23 @@ NEW_GROUPS = {
         "access": "user",
         "order": 36,
     },
+    "underdark": {
+        "name": {"en": "Underdark", "pl": "Podmrok"},
+        "description": {"en": "Giant and glowing fungi (zurkhwood, trillimac, nightlight, bluecap...), crystals and geodes, tintable gems, "
+                              "webs, cocoons and egg sacs, stalagmites, chasm and rope bridge, glowing pools and stream, mine tracks, "
+                              "drow spider shrine, faerzress, giant spider, myconids, rothé and bats",
+                        "pl": "Olbrzymie i świecące grzyby (zurkhwood, trillimak, nocne światło, niebieskołebki...), kryształy i geody, "
+                              "barwione klejnoty, pajęczyny, kokony i jaja, stalagmity, przepaść i most linowy, świecące sadzawki i strumień, "
+                              "tory kopalniane, kapliczka pajęczej bogini drowów, faerzress, olbrzymi pająk, mykonidy, rothé i nietoperze"},
+        "access": "user",
+        "order": 37,
+    },
 }
 TEXTURES = {
     "wilds": {"n-meadow": {"en": "Meadow", "pl": "Łąka"}, "n-moss": {"en": "Moss", "pl": "Mech"}},
+    "underdark": {"u-cave-stone": {"en": "Cave stone", "pl": "Skała jaskini"}, "u-fungal-floor": {"en": "Fungal floor", "pl": "Grzybowe podłoże"},
+                  "u-webbed-stone": {"en": "Webbed stone", "pl": "Skała w pajęczynach"},
+                  "u-glow-water": {"en": "Glowing water", "pl": "Świecąca woda"}},
 }
 
 FORBIDDEN = [r"<!ENTITY|<!DOCTYPE", r"<(script|foreignObject|iframe|embed|object|audio|video|handler|listener|animate|set)\b",
