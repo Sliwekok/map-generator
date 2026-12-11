@@ -12,7 +12,8 @@ import { Icon } from "@/components/ui/Icon";
 import { ColorField, cx, Label, Slider } from "@/components/ui/controls";
 import FileBrowser from "@/components/files/FileBrowser";
 import { ASSET_MIME } from "./EditorCanvas";
-import { GroupHeader, LibraryStatus, TextureGrid, useCollapsed } from "./libraryParts";
+import { GroupHeader, LibraryStatus, TextureGrid, TILE_GRID, useCollapsed } from "./libraryParts";
+import { PanelResizer, usePanelWidth } from "./PanelResizer";
 
 type Tab = "library" | "uploads" | "background";
 
@@ -44,20 +45,22 @@ export default function LeftPanel() {
     { id: "uploads", label: "editor.panels.uploads", icon: "image" },
     { id: "background", label: "editor.panels.background", icon: "map" },
   ];
+  const [width, setWidth] = usePanelWidth("left");
   return (
-    <aside className="flex w-72 shrink-0 flex-col border-r border-slate-700 bg-slate-900">
+    <aside className="relative flex shrink-0 flex-col border-r border-slate-700 bg-slate-900" style={{ width }} data-testid="left-panel">
+      <PanelResizer side="left" width={width} onChange={setWidth} />
       <div className="flex border-b border-slate-700">
         {tabs.map((x) => (
           <button
             key={x.id}
             onClick={() => setTab(x.id)}
             className={cx(
-              "flex flex-1 items-center justify-center gap-1.5 py-2.5 text-xs font-semibold",
+              "flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1 py-2.5 text-xs font-semibold",
               tab === x.id ? "border-b-2 border-amber-500 text-amber-400" : "text-slate-400 hover:text-slate-200",
             )}
           >
-            <Icon name={x.icon} size={15} />
-            {t(x.label)}
+            <Icon name={x.icon} size={15} className="shrink-0" />
+            <span className="truncate">{t(x.label)}</span>
           </button>
         ))}
       </div>
@@ -198,7 +201,7 @@ function Library() {
                     <LockedGroup items={lockedItems} count={count} />
                   ) : (
                     <>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className={TILE_GRID}>
                         {shown.map((a) => (
                           <button
                             key={a.id}

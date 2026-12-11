@@ -186,6 +186,7 @@ const en = {
       properties: "Properties",
       layers: "Layers",
       map: "Map",
+      resize: "Drag to resize · double-click to reset",
     },
     library: {
       search: "Search assets…",

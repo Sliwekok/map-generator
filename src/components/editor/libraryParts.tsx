@@ -13,6 +13,12 @@ import { cx } from "@/components/ui/controls";
 
 const COLLAPSED_KEY = "mf_lib_collapsed";
 
+/**
+ * Thumbnail grid for the side panels: as many ~80px columns as the panel width allows
+ * (3 at the default width, more when the panel is dragged wider, 2 when narrow).
+ */
+export const TILE_GRID = "grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2";
+
 function readCollapsed(): Record<string, boolean> {
   try {
     const v = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "{}");
@@ -81,7 +87,7 @@ export function LibraryStatus() {
     );
   }
   return (
-    <div className="grid grid-cols-3 gap-2" aria-label={t("editor.library.loading")}>
+    <div className={TILE_GRID} aria-label={t("editor.library.loading")}>
       {Array.from({ length: 9 }, (_, i) => (
         <div key={i} className="h-[88px] animate-pulse rounded-lg bg-slate-800" />
       ))}
@@ -134,7 +140,7 @@ export function TextureGrid({
           <section key={g.id} data-testid={`${testPrefix}-${g.id}`}>
             <GroupHeader group={g} open={open} count={items.length} onToggle={() => toggle(`p:${g.id}`)} />
             {open && (
-              <div className="mt-1.5 grid grid-cols-3 gap-2">
+              <div className={cx("mt-1.5", TILE_GRID)}>
                 {g.locked
                   ? items.map((p) => (
                       <Link

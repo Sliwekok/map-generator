@@ -11,6 +11,7 @@ import { LAYER_ORDER, type LayerId, type MapElement, type TextElement } from "@/
 import { Icon } from "@/components/ui/Icon";
 import { Button, ColorField, cx, IconButton, Label, NumberField, Segmented, Slider } from "@/components/ui/controls";
 import { BrushProps, BrushToolPanel, GraphicMaskProps } from "./BrushPanel";
+import { PanelResizer, usePanelWidth } from "./PanelResizer";
 import { PopupMenu, type MenuItem } from "./ContextMenu";
 import { RENAME_EVENT, useItemLabel } from "@/lib/editor/itemLabel";
 import { LIMITS } from "@/lib/limits";
@@ -18,8 +19,10 @@ import { LIMITS } from "@/lib/limits";
 export default function RightPanel() {
   const { t } = useI18n();
   const painting = useEditor((s) => s.tool === "brush" || s.tool === "eraser");
+  const [width, setWidth] = usePanelWidth("right");
   return (
-    <aside className="flex w-72 shrink-0 flex-col border-l border-slate-700 bg-slate-900">
+    <aside className="relative flex shrink-0 flex-col border-l border-slate-700 bg-slate-900" style={{ width }} data-testid="right-panel">
+      <PanelResizer side="right" width={width} onChange={setWidth} />
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {painting ? (
           <BrushToolPanel />

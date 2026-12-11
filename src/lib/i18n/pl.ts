@@ -188,6 +188,7 @@ const pl: Dict = {
       properties: "Właściwości",
       layers: "Warstwy",
       map: "Mapa",
+      resize: "Przeciągnij, aby zmienić szerokość · dwuklik przywraca domyślną",
     },
     library: {
       search: "Szukaj elementów…",

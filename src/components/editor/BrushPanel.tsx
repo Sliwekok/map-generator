@@ -358,7 +358,7 @@ function BrushSample({ style, id }: { style: Partial<BrushElement>; id: string }
 function LineStylePicker({ value, color, accent, onChange }: { value: BrushLine; color: string; accent: string; onChange: (v: BrushLine) => void }) {
   const { t } = useI18n();
   return (
-    <div className="grid grid-cols-4 gap-1.5" data-testid="line-styles">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-1.5" data-testid="line-styles">
       {BRUSH_LINES.map((l) => (
         <button
           key={l}
@@ -519,7 +519,7 @@ function ScatterPicker() {
               placeholder={t("editor.library.search")}
               className="w-full rounded-md bg-slate-900 px-2 py-1.5 text-xs text-slate-100 ring-1 ring-slate-700 outline-none focus:ring-amber-500"
             />
-            <div className="grid grid-cols-4 gap-1.5" data-testid="scatter-library">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(3rem,1fr))] gap-1.5" data-testid="scatter-library">
               {shown.map((a) => {
                 const on = chosen.includes(a.id);
                 return (
@@ -710,7 +710,7 @@ function Presets({ groups }: { groups: PresetGroup[] }) {
       {groups.map((g) => (
         <div key={g} className="mb-2" data-testid={`presets-${g}`}>
           {groups.length > 1 && <div className="mb-1 text-[10px] uppercase tracking-wide text-slate-500">{t(`editor.brush.presetGroups.${g}` as TKey)}</div>}
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-1.5">
             {BRUSH_PRESETS.filter((p) => p.group === g).map((p) => {
               const scatter = p.group === "scatter";
               const usableAssets = scatter ? (p.assets ?? []).filter(canUseAsset) : [];

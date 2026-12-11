@@ -390,8 +390,8 @@ export default function FileBrowser({
 
   const filesPct = usage ? Math.min(100, (usage.files / LIMITS.user.maxUploads) * 100) : 0;
   const bytesPct = usage ? Math.min(100, (usage.bytes / LIMITS.user.maxStorageBytes) * 100) : 0;
-  const folderGrid = isPanel ? "grid-cols-1" : "grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]";
-  const fileGrid = isPanel ? "grid-cols-2" : "grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]";
+  const folderGrid = isPanel ? "grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(13rem,1fr))]";
+  const fileGrid = isPanel ? "grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))]" : "grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]";
 
   return (
     <div
