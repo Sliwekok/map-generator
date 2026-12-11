@@ -1,6 +1,6 @@
 # Core pack generator (basic, extended, Dungeon Depths, Wilds)
 
-Source of the art in `assets/basic/`, `assets/extended/`, `assets/dungeon/`, `assets/wilds/` and `assets/woodland/`.
+Source of the art in `assets/basic/`, `assets/extended/`, `assets/dungeon/`, `assets/wilds/`, `assets/woodland/` and `assets/castle/`.
 Every SVG there is drawn by these scripts (Python 3, standard library only), so colours, sizes and
 details can be changed here and regenerated instead of edited by hand.
 
@@ -8,6 +8,7 @@ details can be changed here and regenerated instead of edited by hand.
 python scripts/core-pack/build.py            # everything
 python scripts/core-pack/build.py p-pine d-  # only ids containing "p-pine" or "d-"
 python scripts/core-pack/build.py "^w-"     # only ids starting with "w-" (the Woodland group)
+python scripts/core-pack/build.py "^c-"     # only the Castle & Siege group
 npm run assets:check
 ```
 
@@ -26,6 +27,16 @@ npm run assets:check
   paths), `wlib.py` (shared helpers). Path grid contract: straight 1x2 on x=50; bend 2x2 enters top at x=50 and
   leaves right at y=150; end 1x1 enters top at x=50; T and crossroads 3x3 meet edges at their midpoints. Stepping
   stones (1x2, stones every 50 units on x=50) and the wall (3x0.6, cut square) chain too.
+- Castle & Siege group (`c-` ids, 44 items): `kwalls.py` (curtain walls: stone / mossy / sandstone / breach, corner,
+  palisade, wall stairs, gates closed / open / portcullis, gatehouse, drawbridge, round / roofed / square / wooden towers),
+  `ksiege.py` (catapult, trebuchet, ballista, wrecked catapult, weapon / bow / bolt racks, arrow barrel, catapult shot,
+  fire pots, siege ladder, spiked barricade, boiling-oil cauldron, training dummy, archery target), `kbits.py` (wall /
+  standing torch, fire basket, lantern post; tintable banners, standard, bunting and pavilion), `kcaravan.py` (covered
+  wagon, merchant wagon, hay cart, painted caravan), `klib.py` (shared helpers). Wall grid contract: walls are exactly
+  1 cell thick with the OUTER side on the bottom edge; merlons follow a 50-unit rhythm anchored at x=0 (crenel centred on
+  every multiple of 50), so 3x1 walls, 2x1 gates and the 1x1 corner chain in any order. The corner joins a wall coming
+  from the left (outer side down) with one coming from the top (outer side right); rotate it for the other corners.
+  The 3x3 towers and the 4x3 gatehouse take walls on their middle row. Engines and wagons face the top edge.
 - `clib.py` - shared helpers (tree crowns, conifers, grass, boulders, cut stone, water, coins);
   `lib.py` / `hlib.py` are copies of the hell-pack toolkit
 

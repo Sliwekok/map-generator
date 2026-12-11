@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from reg import ASSETS  # noqa: E402
 
-MODULES = os.environ.get("CORE_MODULES", "nature,terrain,dungeon,structures,furniture,tokens,newdungeon,wilds,wtrees,wstones,wpaths").split(",")
+MODULES = os.environ.get("CORE_MODULES", "nature,terrain,dungeon,structures,furniture,tokens,newdungeon,wilds,wtrees,wstones,wpaths,kwalls,ksiege,kbits,kcaravan").split(",")
 for _m in MODULES:
     importlib.import_module(_m.strip())
 
@@ -50,6 +50,15 @@ NEW_GROUPS = {
                               "głazy i kamienie, kamienny krąg, runo oraz łączone ścieżki: polne, brukowane, z płyt i leśne"},
         "access": "user",
         "order": 34,
+    },
+    "castle": {
+        "name": {"en": "Castle & Siege", "pl": "Zamek i oblężenie"},
+        "description": {"en": "Chainable curtain walls (stone, mossy, sandstone, breach, corner), palisade, towers, gates, gatehouse, drawbridge, "
+                              "catapult, trebuchet, ballista, ammunition racks, torches, tintable banners and pavilion, wagons and caravans",
+                        "pl": "Łączone mury obronne (kamienne, omszałe, z piaskowca, wyłom, narożnik), palisada, baszty, bramy, wieża bramna, "
+                              "most zwodzony, katapulta, trebusz, balista, stojaki z amunicją, pochodnie, barwione sztandary i namiot, wozy i karawany"},
+        "access": "user",
+        "order": 36,
     },
 }
 TEXTURES = {
