@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from reg import ASSETS  # noqa: E402
 
-MODULES = os.environ.get("CORE_MODULES", "nature,terrain,dungeon,structures,furniture,tokens,newdungeon,wilds,wtrees,wstones,wpaths,kwalls,ksiege,kbits,kcaravan,ufungi,ucrystals,uwebs,ucave,ufauna").split(",")
+MODULES = os.environ.get("CORE_MODULES", "nature,terrain,dungeon,structures,furniture,tokens,newdungeon,wilds,wtrees,wstones,wpaths,kwalls,ksiege,kbits,kcaravan,ufungi,ucrystals,uwebs,ucave,ufauna,rcity,rland").split(",")
 for _m in MODULES:
     importlib.import_module(_m.strip())
 
@@ -72,7 +72,22 @@ NEW_GROUPS = {
         "order": 37,
     },
 }
+NEW_GROUPS["city"] = {
+    "name": {"en": "City Rooftops", "pl": "Dachy miasta"},
+    "description": {"en": "Chainable terraced roofs (clay tiles, mossy tiles, slate, shingles, thatch, gable-front, caved-in) with a block corner, "
+                          "guildhall, courtyard house, chapel, domed temple, spire, mansard mansion, warehouse, flat roof terraces, desert roof, "
+                          "greenhouse, tower house, cottage, lean-to and a burnt-out shell, plus roofing and street textures for the brush",
+                    "pl": "Łączone dachy szeregowe (dachówka, omszała dachówka, łupek, gont, strzecha, szczytowy, zapadnięty) z narożnikiem pierzei, "
+                          "ratusz cechowy, dom z dziedzińcem, kaplica, świątynia z kopułą, iglica, pałac z mansardą, magazyn, płaskie tarasy, "
+                          "dach pustynny, oranżeria, dom wieżowy, chata, przybudówka i spalone mury, a także tekstury dachów i ulic do pędzla"},
+    "access": "user",
+    "order": 38,
+}
 TEXTURES = {
+    "city": {"r-roof-tiles": {"en": "Roof: clay tiles", "pl": "Dach: dachówka"}, "r-roof-slate": {"en": "Roof: slate", "pl": "Dach: łupek"},
+             "r-roof-fishscale": {"en": "Roof: fish-scale slate", "pl": "Dach: łuska"}, "r-roof-shingles": {"en": "Roof: wood shingles", "pl": "Dach: gont"},
+             "r-roof-thatch": {"en": "Roof: thatch", "pl": "Dach: strzecha"}, "r-roof-copper": {"en": "Roof: copper", "pl": "Dach: miedź"},
+             "r-street-setts": {"en": "Street setts", "pl": "Kostka brukowa"}, "r-plaza-flags": {"en": "Plaza flagstones", "pl": "Płyty rynku"}},
     "wilds": {"n-meadow": {"en": "Meadow", "pl": "Łąka"}, "n-moss": {"en": "Moss", "pl": "Mech"}},
     "underdark": {"u-cave-stone": {"en": "Cave stone", "pl": "Skała jaskini"}, "u-fungal-floor": {"en": "Fungal floor", "pl": "Grzybowe podłoże"},
                   "u-webbed-stone": {"en": "Webbed stone", "pl": "Skała w pajęczynach"},

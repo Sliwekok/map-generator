@@ -1,6 +1,6 @@
 # Core pack generator (basic, extended, Dungeon Depths, Wilds)
 
-Source of the art in `assets/basic/`, `assets/extended/`, `assets/dungeon/`, `assets/wilds/`, `assets/woodland/`, `assets/castle/` and `assets/underdark/`.
+Source of the art in `assets/basic/`, `assets/extended/`, `assets/dungeon/`, `assets/wilds/`, `assets/woodland/`, `assets/castle/`, `assets/underdark/` and `assets/city/`.
 Every SVG there is drawn by these scripts (Python 3, standard library only), so colours, sizes and
 details can be changed here and regenerated instead of edited by hand.
 
@@ -10,6 +10,7 @@ python scripts/core-pack/build.py p-pine d-  # only ids containing "p-pine" or "
 python scripts/core-pack/build.py "^w-"     # only ids starting with "w-" (the Woodland group)
 python scripts/core-pack/build.py "^c-"     # only the Castle & Siege group
 python scripts/core-pack/build.py "^u-"     # only the Underdark group
+python scripts/core-pack/build.py "^r-"     # only the City Rooftops group
 npm run assets:check
 ```
 
@@ -51,6 +52,19 @@ npm run assets:check
   on x=50, bend 2x2 top x=50 -> right y=150); the corner web is anchored in the top-left corner (rotate it for others).
   Textures `u-cave-stone`, `u-fungal-floor`, `u-webbed-stone`, `u-glow-water` come from `tools/texture-generator/underdark.py`
   (`python tools/texture-generator/build.py underdark`, then copy `out/underdark/patterns/*.svg` into `assets/underdark/patterns/`).
+- City Rooftops group (`r-` ids, 22 items): `rcity.py` (chainable terraced houses: clay tiles, mossy tiles, slate with
+  dormers, wood shingles, thatch, gable-front with hoist, caved-in; terrace corner; guildhall, courtyard house, chapel, domed
+  temple, spire tower, tower house, mansard mansion, warehouse), `rland.py` (flat roof terrace, desert roof with dome and
+  wind tower, alchemist's greenhouse, lean-to, small hipped cottage, burnt-out shell), `rlib.py` (roof machinery copied from
+  the Tavern pack - roof planes in eave space, clay tiles / shakes / thatch - plus slate and fish-scale slate, copper standing
+  seam, glazed tiles, lead rolls, hips, valleys, gutters, firewalls, parapets, dormers, skylights, n-gon spires, ribbed domes).
+  Terrace grid contract: terraces are 2x3 and fill the full width; eaves at y=6 (back) and y=294 (front), ridge y=150
+  (the gable-front one has its ridge on x=100); each side edge carries half of a stone party wall (x 0..5 and 195..200), so
+  pieces chain left-right in any order and nothing is drawn past the side edges. The 3x3 corner continues a row arriving
+  from the left and turns it down the right-hand street (eaves x=6 / 294, ridge x=150). Textures `r-roof-tiles`,
+  `r-roof-slate`, `r-roof-fishscale`, `r-roof-shingles`, `r-roof-thatch`, `r-roof-copper`, `r-street-setts`, `r-plaza-flags`
+  come from `tools/texture-generator/city.py` (`python tools/texture-generator/build.py city`, then copy
+  `out/city/patterns/*.svg` into `assets/city/patterns/`); roof textures have the eave at the bottom of the tile.
 - `clib.py` - shared helpers (tree crowns, conifers, grass, boulders, cut stone, water, coins);
   `lib.py` / `hlib.py` are copies of the hell-pack toolkit
 
