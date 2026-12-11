@@ -3,6 +3,7 @@ before, so existing maps keep working) and writes the Dungeon (d-) and Wilds (n-
 
 usage: python scripts/core-pack/build.py [id-substring ...]
   Without arguments every registered item is rewritten. With arguments only matching ids are drawn
+  ("^w-" matches ids that start with "w-")
   (group.json files are still rewritten from the full registry, so that is safe).
   CORE_MODULES=nature,dungeon limits which drawing modules are imported (then group.json is only
   updated for the groups that were drawn).
@@ -18,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from reg import ASSETS  # noqa: E402
 
-MODULES = os.environ.get("CORE_MODULES", "nature,terrain,dungeon,structures,furniture,tokens,newdungeon,wilds").split(",")
+MODULES = os.environ.get("CORE_MODULES", "nature,terrain,dungeon,structures,furniture,tokens,newdungeon,wilds,wtrees,wstones,wpaths").split(",")
 for _m in MODULES:
     importlib.import_module(_m.strip())
 
@@ -40,6 +41,15 @@ NEW_GROUPS = {
                         "pl": "Dęby, brzozy, wierzby, krzewy, kwiaty, trzciny, pniaki, omszałe skały i detale runa leśnego"},
         "access": "user",
         "order": 33,
+    },
+    "woodland": {
+        "name": {"en": "Woodland & Trails", "pl": "Las i szlaki"},
+        "description": {"en": "Tree variants (summer, autumn, blossom, fey, frost, bare, dying, dead, burnt, conifers), bushes, boulders and stones, "
+                              "stone circle, ground cover and chainable dirt, cobblestone, flagstone and forest-trail paths",
+                        "pl": "Warianty drzew (letnie, jesienne, kwitnące, fey, szronione, nagie, usychające, martwe, spalone, iglaste), krzewy, "
+                              "głazy i kamienie, kamienny krąg, runo oraz łączone ścieżki: polne, brukowane, z płyt i leśne"},
+        "access": "user",
+        "order": 34,
     },
 }
 TEXTURES = {
@@ -137,7 +147,7 @@ def main():
         write_group(gname, header, manifest, patterns)
 
         for a in items:
-            if only and not any(o in a["id"] for o in only):
+            if only and not any((a["id"].startswith(o[1:]) if o.startswith("^") else o in a["id"]) for o in only):
                 continue
             svg = a["fn"](seed_of(a["id"]))
             for r in FORBIDDEN:

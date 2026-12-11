@@ -1,12 +1,13 @@
 # Core pack generator (basic, extended, Dungeon Depths, Wilds)
 
-Source of the art in `assets/basic/`, `assets/extended/`, `assets/dungeon/` and `assets/wilds/`.
+Source of the art in `assets/basic/`, `assets/extended/`, `assets/dungeon/`, `assets/wilds/` and `assets/woodland/`.
 Every SVG there is drawn by these scripts (Python 3, standard library only), so colours, sizes and
 details can be changed here and regenerated instead of edited by hand.
 
 ```
 python scripts/core-pack/build.py            # everything
 python scripts/core-pack/build.py p-pine d-  # only ids containing "p-pine" or "d-"
+python scripts/core-pack/build.py "^w-"     # only ids starting with "w-" (the Woodland group)
 npm run assets:check
 ```
 
@@ -18,6 +19,13 @@ npm run assets:check
 - `tokens.py` - hero / monster / dragon / skeleton / wizard / archer tokens, X marker, pin, danger, treasure, star, compass
 - `newdungeon.py` - Dungeon Depths group (`d-` ids)
 - `wilds.py` - Wilds group (`n-` ids)
+- Woodland & Trails group (`w-` ids, 72 items): `wtrees.py` (tree colour/season variants, bare/dying/dead/burnt,
+  ancient, sapling, conifers, palm, bushes, bramble, thicket, glowing mushrooms, flowers, tall grass, mud),
+  `wstones.py` (boulders by rock type, rocks, outcrop, standing stone, stone circle, cairn, crystal rock, pebbles,
+  scree, flat slab, stepping stones, dry-stone wall), `wpaths.py` (chainable dirt / cobblestone / flagstone / forest-trail
+  paths), `wlib.py` (shared helpers). Path grid contract: straight 1x2 on x=50; bend 2x2 enters top at x=50 and
+  leaves right at y=150; end 1x1 enters top at x=50; T and crossroads 3x3 meet edges at their midpoints. Stepping
+  stones (1x2, stones every 50 units on x=50) and the wall (3x0.6, cut square) chain too.
 - `clib.py` - shared helpers (tree crowns, conifers, grass, boulders, cut stone, water, coins);
   `lib.py` / `hlib.py` are copies of the hell-pack toolkit
 
